@@ -165,6 +165,30 @@
   .split3 .bar > div { border-radius: 999px; }
   .split3 .bar.over > div { background: linear-gradient(90deg, #e79a8f, #c8483f); }
   .split3 .bar i { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); border-radius: 2px; }
+  .seg.four { flex-wrap: wrap; }
+  .seg.four button { flex: 1 1 45%; font-size: 13px; }
+  .bigNum.neg { color: var(--bad); }
+  .midNum { font-size: 24px; font-weight: 800; font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+  .grid2.acc { gap: 12px; margin-bottom: 0; }
+  .grid2.acc .card { padding: 14px; }
+  .grid2.wbtns { gap: 10px; }
+  .grid2.wbtns .btn { margin-top: 0; font-size: 15px; padding: 13px 6px; }
+  .txrow { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .txrow:last-child { border-bottom: 0; }
+  .txinfo { flex: 1; min-width: 0; font-size: 15px; }
+  .txamt { font-weight: 800; white-space: nowrap; }
+  .txamt.plus { color: var(--good); }
+  .txdel { border: 0; background: none; color: var(--muted); font-size: 15px; padding: 6px; }
+  .chip { display: inline-block; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; border-radius: 6px; padding: 1px 6px; vertical-align: middle; }
+  .chip.ess { background: var(--good-bg); color: var(--good); }
+  .chip.non { background: #fff0d6; color: #9a6a10; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chipbtn { border: 1px solid var(--line); background: #fbf3ec; border-radius: 999px; padding: 8px 12px; font-size: 14px; font-weight: 600; color: var(--ink); }
+  .chipbtn.on { background: var(--ink); color: #fff8ee; border-color: var(--ink); }
+  .goalnote { background: #fff7e2; border: 1px solid #ecd9a2; border-radius: 14px; padding: 10px 12px; margin: 12px 0 0; text-align: left; font-size: 14px; }
+  details.card > summary { font-weight: 800; color: var(--ink); }
+  details.card[open] > summary { margin-bottom: 12px; }
+  .tab { font-size: 11px; }
   .fact { font-size: 13px; color: var(--muted); border-top: 2px solid var(--line); padding-top: 12px; margin-top: 18px; }
 
   /* ===== Theme: cream, ink and forest green ===== */
@@ -785,7 +809,7 @@ var QUOTE = "When I got my first payslip I didn't even look at it, I was just ha
 var QUOTE_WHO = "Barista, aged 18–24";
 
 var STORE_KEY = "paydaypath_v2";
-var state = { profile: null, xp: 0, done: {}, streak: 0, lastDay: "", useful: {}, badges: {}, used: {} };
+var state = { profile: null, xp: 0, done: {}, streak: 0, lastDay: "", useful: {}, badges: {}, used: {}, wallet: { tx: [], payday: 10, min: 12, goalName: "", goalAmt: 0, working: true } };
 var view = "welcome";
 var HEARTS = 3;
 
@@ -824,6 +848,10 @@ function load() {
         state.useful = saved.useful || {};
         state.badges = saved.badges || {};
         state.used = saved.used || {};
+        if (saved.wallet && saved.wallet.tx && saved.wallet.tx.length >= 0) {
+          var sw = saved.wallet;
+          state.wallet = { tx: sw.tx, payday: sw.payday || 10, min: typeof sw.min === "number" ? sw.min : 12, goalName: sw.goalName || "", goalAmt: sw.goalAmt || 0, working: sw.working !== false };
+        }
         if (typeof saved.trapBest === "number") state.trapBest = saved.trapBest;
         if (saved.moneyType && TYPES[saved.moneyType]) state.moneyType = saved.moneyType;
         if (saved.daily && typeof saved.daily === "object") state.daily = saved.daily;
@@ -1040,7 +1068,7 @@ function backBar(tab, label) {
 }
 
 function tabbar(active) {
-  var tabs = [["home", "🛤️", "Learn"], ["play", "🎮", "Play"], ["tools", "🧰", "Tools"], ["me", "👤", "Me"]];
+  var tabs = [["home", "🛤️", "Learn"], ["wallet", "👛", "Wallet"], ["play", "🎮", "Play"], ["tools", "🧰", "Tools"], ["me", "👤", "Me"]];
   var h = '<nav class="tabbar">';
   for (var i = 0; i < tabs.length; i++) {
     h += '<button class="tab' + (tabs[i][0] === active ? ' on' : '') + '" data-act="tab" data-v="' + tabs[i][0] + '"><span class="ti">' + tabs[i][1] + '</span>' + tabs[i][2] + '</button>';
@@ -1216,10 +1244,14 @@ var sv = { m: 50, y: 5, r: 3 };
 function saveOutHtml() {
   var n = 12 * sv.y, put = sv.m * n;
   var fv = sv.r > 0 ? sv.m * ((Math.pow(1 + sv.r / 1200, n) - 1) / (sv.r / 1200)) : put;
+  var startSav = Math.max(0, wsum().sav), startGrown = startSav * Math.pow(1 + sv.r / 1200, n);
+  fv += startGrown;
   return '<div class="step">€' + sv.m + ' a month · ' + sv.y + ' year' + (sv.y === 1 ? '' : 's') + ' · ' + sv.r + '% a year</div>' +
     '<div class="bigNum">' + money(fv) + '</div>' +
-    '<table class="rows"><tr><td>You put in</td><td>' + money(put) + '</td></tr>' +
-    '<tr><td>Interest adds</td><td>' + money(fv - put) + '</td></tr></table>' +
+    '<table class="rows">' + (startSav > 0 ? '<tr><td>Already in your savings</td><td>' + money(startSav) + '</td></tr>' : '') +
+    '<tr><td>You put in</td><td>' + money(put) + '</td></tr>' +
+    '<tr><td>Interest adds</td><td>' + money(fv - put - startSav) + '</td></tr></table>' +
+    (state.wallet.goalAmt > 0 && fv > 0 ? '<p style="margin:10px 0 0">🎯 Goal “' + esc(state.wallet.goalName || 'my goal') + '” (' + money(state.wallet.goalAmt) + '): ' + (fv >= state.wallet.goalAmt ? 'reached within these ' + sv.y + ' year' + (sv.y === 1 ? '' : 's') + '.' : 'not reached yet at this pace.') + '</p>' : '') +
     '<p class="muted" style="margin:10px 0 0">That is about ' + money(sv.m / 30) + ' a day.</p>';
 }
 
@@ -1287,6 +1319,7 @@ function affordSmallHtml() {
 function affordOutHtml() {
   if (af.mode === "small") return affordSmallHtml();
   if (af.mode === "now") return affordNowHtml();
+  if (af.mode === "wallet") return affordWalletHtml();
   if (!(af.net > 0) || !(af.price > 0)) return '<p class="muted">Fill in your pay and the price to get a verdict.</p>';
   var free = affordFree(), beforeSaving = af.net - af.fix;
   var work = affordWork(af.price, '');
@@ -1308,8 +1341,16 @@ function viewAfford() {
   var m = af.mode;
   var seg = function (v, label) { return '<button class="' + (m === v ? 'on' : '') + '" data-act="af-mode" data-v="' + v + '">' + label + '</button>'; };
   var h = backBar("tools", "Back to tools") + '<h2>Can I afford it?</h2>' +
-    '<div class="seg three">' + seg("big", "One big purchase") + seg("small", "Small regular expense") + seg("now", "Small purchase now") + '</div>' +
-    '<div class="card">' +
+    '<div class="seg four">' + seg("wallet", "From my wallet") + seg("big", "One big purchase") + seg("small", "Small regular expense") + seg("now", "Small purchase now") + '</div>';
+  if (m === "wallet") {
+    var Wq = wsum();
+    return h + '<div class="card">' +
+      (Wq.n ? '<p class="muted" style="margin:0 0 12px">Uses your wallet: ' + money(Wq.bal) + ' in your account, ' + daysToPayday() + (daysToPayday() === 1 ? ' day' : ' days') + ' until payday' + (state.wallet.working ? '' : ', no income right now') + '.</p>' : '') +
+      '<label class="step" for="af-wprice">Price of the thing I want, €</label><input class="field sm" id="af-wprice" type="number" inputmode="decimal" min="0" step="0.5" value="' + (af.wprice || '') + '"></div>' +
+      '<div class="card center" id="affordOut">' + affordOutHtml() + '</div>' +
+      '<div class="fact">The verdict keeps aside what you need per day for essentials until payday. Change that amount and your payday in the wallet settings. A rule of thumb, not financial advice.</div>';
+  }
+  h += '<div class="card">' +
     '<label class="step" for="af-net">My net pay per month, €</label><input class="field sm" id="af-net" type="number" inputmode="decimal" min="0" value="' + af.net + '">' +
     '<label class="step" for="af-fix">My fixed costs per month (rent, bills, transport), €</label><input class="field sm" id="af-fix" type="number" inputmode="decimal" min="0" value="' + af.fix + '">' +
     '<label class="step" for="af-save">How much I want to save this month, €</label><input class="field sm" id="af-save" type="number" inputmode="decimal" min="0" value="' + af.save + '">';
@@ -1335,6 +1376,7 @@ function viewAfford() {
 
 /* ---------- Spending check: 50/30/20 against the user's own numbers ---------- */
 var bc = { net: 1000, house: 450, food: 180, trans: 40, fun: 150, shop: 80, subs: 30, save: 50 };
+var bcFromWallet = false;
 var BC_FIELDS = [
   ["house", "🏠 Rent and bills", "need"], ["food", "🛒 Groceries", "need"], ["trans", "🚌 Transport", "need"],
   ["fun", "🍕 Eating out and fun", "want"], ["shop", "🛍️ Shopping", "want"], ["subs", "📺 Subscriptions", "want"],
@@ -1387,7 +1429,8 @@ function budgetOutHtml() {
 
 function viewBudget() {
   var h = backBar("tools", "Back to tools") + '<h2>Spending check</h2>' +
-    '<p class="muted">Open your banking app, look at last month and type the totals. It takes a minute.</p>' +
+    (bcFromWallet ? '<div class="feedback ok" style="margin-bottom:14px"><b>Filled in from your wallet.</b> These are this month’s totals from what you logged. You can still change any number.</div>'
+                  : '<p class="muted">Open your banking app, look at last month and type the totals. It takes a minute.</p>') +
     '<div class="card"><label class="step" for="bc-net">My net pay per month, €</label><input class="field sm" id="bc-net" type="number" inputmode="decimal" min="0" value="' + bc.net + '">' +
     '<div class="grid2">';
   for (var i = 0; i < BC_FIELDS.length; i++) {
@@ -1396,6 +1439,173 @@ function viewBudget() {
   }
   return h + '</div></div><div class="card center" id="budgetOut">' + budgetOutHtml() + '</div>' +
     '<div class="fact">The 50 / 30 / 20 guide (needs, wants, savings) is a common rule of thumb, not financial advice. In an expensive city needs often go above 50%. Nothing you type leaves your phone.</div>';
+}
+
+/* ---------- Wallet: main account, savings and emergency fund, built from what the user logs ---------- */
+var CATS = [
+  ["rent", "🏠", "Rent and bills", true], ["food", "🛒", "Groceries", true], ["trans", "🚌", "Transport", true], ["health", "💊", "Health", true],
+  ["eat", "🍕", "Eating out", false], ["fun", "🎬", "Entertainment", false], ["shop", "🛍️", "Shopping", false], ["subs", "📺", "Subscriptions", false], ["other", "📦", "Other", false]
+];
+var KIND_NAME = { "in": "Income", out: "Expense", toSave: "Moved to savings", fromSave: "Taken from savings", toEF: "Moved to emergency fund", fromEF: "Taken from emergency fund" };
+var wform = null;
+
+function esc(v) { return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function catById(id) { for (var i = 0; i < CATS.length; i++) { if (CATS[i][0] === id) return CATS[i]; } return CATS[CATS.length - 1]; }
+function monthKey(day) { var p = String(day).split("-"); return p[0] + "-" + p[1]; }
+
+function wsum() {
+  var w = state.wallet, r = { bal: 0, sav: 0, ef: 0, mIn: 0, mEss: 0, mNon: 0, mSaved: 0, cats: {}, n: w.tx.length };
+  var mk = monthKey(dayString(new Date()));
+  for (var i = 0; i < w.tx.length; i++) {
+    var x = w.tx[i], a = x.amt;
+    if (x.k === "in") r.bal += a;
+    else if (x.k === "out") r.bal -= a;
+    else if (x.k === "toSave") { r.bal -= a; r.sav += a; }
+    else if (x.k === "fromSave") { r.bal += a; r.sav -= a; }
+    else if (x.k === "toEF") { r.bal -= a; r.ef += a; }
+    else if (x.k === "fromEF") { r.bal += a; r.ef -= a; }
+    if (monthKey(x.day) !== mk) continue;
+    if (x.k === "in" && !x.start) r.mIn += a;
+    else if (x.k === "out") { if (x.ess) r.mEss += a; else r.mNon += a; r.cats[x.cat] = (r.cats[x.cat] || 0) + a; }
+    else if (x.k === "toSave" || x.k === "toEF") r.mSaved += a;
+  }
+  r.bal = round2(r.bal); r.sav = round2(r.sav); r.ef = round2(r.ef);
+  return r;
+}
+
+function daysToPayday() {
+  var d = new Date(), today = d.getDate(), p = Math.min(31, Math.max(1, Math.round(state.wallet.payday || 10)));
+  var dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  p = Math.min(p, dim);
+  return today < p ? p - today : dim - today + p;
+}
+
+function efTarget() { return rd.cost > 0 ? rd.cost * rd.months : 0; }
+
+function goalLine(W, price) {
+  var w = state.wallet;
+  if (!(w.goalAmt > 0)) return "";
+  var missing = Math.max(0, w.goalAmt - W.sav), name = esc(w.goalName || "your goal");
+  if (missing <= 0) return '<p class="goalnote">🎯 Goal “' + name + '” is fully saved. Nice.</p>';
+  return '<p class="goalnote">🎯 Your goal “' + name + '”: ' + money(W.sav) + ' of ' + money(w.goalAmt) + ' saved.' +
+    (price > 0 ? ' This purchase equals ' + Math.round(Math.min(price, missing) / missing * 100) + '% of what is still missing.' : '') + '</p>';
+}
+
+function miniBar(have, target) {
+  if (!(target > 0)) return "";
+  return '<div class="bar" style="margin:8px 0 6px"><div style="width:' + Math.max(0, Math.min(100, Math.round(have / target * 100))) + '%"></div></div>';
+}
+
+function viewWallet() {
+  var w = state.wallet, W = wsum(), days = daysToPayday(), h = topbar() + '<h2>Wallet</h2>';
+  if (!W.n) {
+    return h + '<div class="card"><div class="step">Start here</div><p>How much is in your bank account right now? Type the balance, then log what comes in and what goes out.</p>' +
+      '<label class="step" for="ws-start">My balance today, €</label><input class="field sm" id="ws-start" type="number" inputmode="decimal" min="0" placeholder="0">' +
+      '<button class="btn" data-act="w-start">Start my wallet</button></div>' +
+      '<div class="fact">Everything you type stays in this browser on your phone. It is a tracker, not a bank account.</div>';
+  }
+  var perDay = W.bal > 0 ? W.bal / days : 0;
+  h += '<div class="card center"><div class="step">Main account</div><div class="bigNum' + (W.bal < 0 ? ' neg' : '') + '">' + money(W.bal) + '</div>' +
+    (w.working
+      ? '<p class="muted" style="margin:0 0 12px">' + days + ' day' + (days === 1 ? '' : 's') + ' until payday · about ' + money(perDay) + ' a day</p>'
+      : '<p class="muted" style="margin:0 0 12px">No income right now · essentials only</p>') +
+    '<div class="seg"><button class="' + (w.working ? 'on' : '') + '" data-act="w-work" data-v="1">I have an income</button>' +
+    '<button class="' + (w.working ? '' : 'on') + '" data-act="w-work" data-v="0">I lost my job</button></div></div>';
+  if (!w.working) {
+    var cover = w.min > 0 ? Math.floor(Math.max(0, W.bal + W.ef) / w.min) : 0;
+    h += '<div class="feedback no" style="margin-bottom:14px"><b>This is what the emergency fund is for.</b> Your balance and emergency fund together cover about ' + cover + ' day' + (cover === 1 ? '' : 's') + ' of essentials at ' + money(w.min) + ' a day. Pause everything that is not essential.</div>';
+  }
+  var tgt = efTarget();
+  h += '<div class="grid2 acc"><div class="card"><div class="step">Savings</div><div class="midNum">' + money(W.sav) + '</div>' +
+    (w.goalAmt > 0 ? miniBar(W.sav, w.goalAmt) + '<div class="muted">🎯 ' + esc(w.goalName || 'My goal') + ' · ' + money(w.goalAmt) + '</div>' : '<div class="muted">Set a goal in the settings below</div>') + '</div>' +
+    '<div class="card"><div class="step">Emergency fund</div><div class="midNum">' + money(W.ef) + '</div>' +
+    (tgt > 0 ? miniBar(W.ef, tgt) + '<div class="muted">Target ' + money(tgt) + '</div>' : '') + '</div></div>';
+  h += '<div class="grid2 wbtns"><button class="btn" data-act="w-add" data-k="out">− Expense</button><button class="btn" data-act="w-add" data-k="in">+ Income</button>' +
+    '<button class="btn ghost" data-act="w-add" data-k="toSave">→ Savings</button><button class="btn ghost" data-act="w-add" data-k="toEF">→ Emergency fund</button></div>' +
+    '<p class="center" style="margin:6px 0 14px"><button class="link" data-act="w-add" data-k="fromSave">Take from savings</button> · <button class="link" data-act="w-add" data-k="fromEF">Take from emergency fund</button></p>';
+  h += '<div class="card"><div class="step">This month</div><table class="rows">' +
+    '<tr><td>Money in</td><td>' + money(W.mIn) + '</td></tr>' +
+    '<tr><td>Essentials<div class="muted">rent, food, transport, health</div></td><td>− ' + money(W.mEss) + '</td></tr>' +
+    '<tr><td>Not essential<div class="muted">eating out, fun, shopping</div></td><td>− ' + money(W.mNon) + '</td></tr>' +
+    '<tr><td>Put aside</td><td>' + money(W.mSaved) + '</td></tr></table>' +
+    '<button class="btn ghost" data-act="open-budget">Check this spending</button></div>';
+  h += '<h2>Latest</h2><div class="card">';
+  for (var i = w.tx.length - 1, shown = 0; i >= 0 && shown < 12; i--, shown++) {
+    var x = w.tx[i], c = catById(x.cat), plus = (x.k === "in" || x.k === "fromSave" || x.k === "fromEF");
+    var label = x.k === "out" ? c[1] + " " + c[2] : (x.start ? "Starting balance" : KIND_NAME[x.k]);
+    h += '<div class="txrow"><div class="txinfo"><b>' + label + '</b>' + (x.k === "out" ? ' <span class="chip ' + (x.ess ? 'ess' : 'non') + '">' + (x.ess ? 'essential' : 'not essential') + '</span>' : '') +
+      (x.note ? '<div class="muted">' + esc(x.note) + '</div>' : '') + '</div>' +
+      '<div class="txamt' + (plus ? ' plus' : '') + '">' + (plus ? '+ ' : '− ') + money(x.amt) + '</div>' +
+      '<button class="txdel" data-act="w-del" data-id="' + x.id + '" aria-label="Delete">✕</button></div>';
+  }
+  h += '</div>';
+  h += '<details class="card"><summary>Wallet settings</summary>' +
+    '<label class="step" for="ws-payday">Payday, day of the month</label><input class="field sm" id="ws-payday" type="number" inputmode="numeric" min="1" max="31" value="' + w.payday + '">' +
+    '<label class="step" for="ws-min">What I need per day for essentials, €</label><input class="field sm" id="ws-min" type="number" inputmode="decimal" min="0" value="' + w.min + '">' +
+    '<label class="step" for="ws-goalName">What am I saving for?</label><input class="field sm" id="ws-goalName" type="text" maxlength="40" placeholder="e.g. Trip to Lisbon" value="' + esc(w.goalName) + '">' +
+    '<label class="step" for="ws-goalAmt">How much does it cost, €</label><input class="field sm" id="ws-goalAmt" type="number" inputmode="decimal" min="0" value="' + (w.goalAmt || '') + '">' +
+    '<button class="btn" data-act="tab" data-v="wallet">Save settings</button></details>';
+  return h;
+}
+
+function viewWtx() {
+  var f = wform, W = wsum(), h = backBar("wallet", "Back to wallet");
+  if (f.step === "remind") {
+    var w = state.wallet, missing = Math.max(0, w.goalAmt - W.sav);
+    return h + '<div class="card center pop"><div class="big">' + billySvg("waiting", 110) + '</div>' +
+      '<h2>Spend it, or save it for “' + esc(w.goalName || 'your goal') + '”?</h2>' +
+      '<p>' + money(f.amt) + ' on ' + catById(f.cat)[2].toLowerCase() + ' is not essential. You still need ' + money(missing) + ' for your goal, and this would cover ' + Math.round(Math.min(f.amt, missing) / missing * 100) + '% of it.</p></div>' +
+      (W.bal >= f.amt ? '<button class="btn" data-act="w-remind-goal">Put ' + money(f.amt) + ' toward my goal instead</button>' : '') +
+      '<button class="btn ghost" data-act="w-remind-spend">Spend it, it is worth it</button>' +
+      '<button class="btn ghost" data-act="tab" data-v="wallet">Cancel</button>';
+  }
+  h += '<h2>' + (f.k === "out" ? "Add an expense" : f.k === "in" ? "Add income" : KIND_NAME[f.k]) + '</h2><div class="card">' +
+    '<label class="step" for="wf-amt">Amount, €</label><input class="field" id="wf-amt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" value="' + (f.amt || '') + '">';
+  if (f.k === "out") {
+    h += '<div class="step" style="margin-top:14px">Category</div><div class="chips">';
+    for (var i = 0; i < CATS.length; i++) h += '<button class="chipbtn' + (f.cat === CATS[i][0] ? ' on' : '') + '" data-act="w-cat" data-c="' + CATS[i][0] + '">' + CATS[i][1] + ' ' + CATS[i][2] + '</button>';
+    h += '</div><div class="step" style="margin-top:14px">Is it essential?</div>' +
+      '<div class="seg"><button class="' + (f.ess ? 'on' : '') + '" data-act="w-ess" data-v="1">Essential</button><button class="' + (f.ess ? '' : 'on') + '" data-act="w-ess" data-v="0">Not essential</button></div>';
+  }
+  if (f.k === "out" || f.k === "in") {
+    h += '<label class="step" for="wf-note">Note (optional)</label><input class="field sm" id="wf-note" type="text" maxlength="40" placeholder="' + (f.k === "in" ? 'e.g. Salary' : 'e.g. Lunch with Goda') + '" value="' + esc(f.note) + '">';
+  } else {
+    var src = (f.k === "fromSave") ? W.sav : (f.k === "fromEF") ? W.ef : W.bal;
+    h += '<p class="muted" style="margin:10px 0 0">Available: ' + money(src) + '</p>';
+  }
+  if (f.err) h += '<div class="feedback no" style="margin-top:10px">' + f.err + '</div>';
+  return h + '</div><button class="btn" data-act="w-save">Save</button>';
+}
+
+function wpush(k, amt, extra) {
+  var x = { id: String(Date.now()) + "-" + state.wallet.tx.length, k: k, amt: round2(amt), day: dayString(new Date()) };
+  for (var key in (extra || {})) { if (extra.hasOwnProperty(key)) x[key] = extra[key]; }
+  state.wallet.tx.push(x);
+  save();
+}
+
+/* "Can I afford it?" from the real wallet: balance, days to payday, daily essentials, goal. */
+function affordWalletHtml() {
+  var w = state.wallet, W = wsum();
+  if (!W.n) return '<p>Set up your wallet first, so the answer comes from your real balance.</p><button class="btn" data-act="tab" data-v="wallet">Open my wallet</button>';
+  if (!(af.wprice > 0)) return '<p class="muted">Type the price to get a verdict from your wallet.</p>';
+  var days = daysToPayday(), need = days * w.min, after = W.bal - af.wprice, free = after - need;
+  var goal = goalLine(W, af.wprice);
+  if (!w.working) {
+    var total = W.bal + W.ef, cover = w.min > 0 ? Math.floor(Math.max(0, total - af.wprice) / w.min) : 0;
+    var rowsJ = '<table class="rows" style="text-align:left"><tr><td>Main account</td><td>' + money(W.bal) + '</td></tr><tr><td>Emergency fund</td><td>' + money(W.ef) + '</td></tr>' +
+      '<tr class="total"><td>Days of essentials left if you buy it</td><td>' + cover + '</td></tr></table>';
+    if (af.wprice > total) return '<div class="big">🔴</div><h2>No</h2><p>You have no income right now, and this costs more than your account and emergency fund together.</p>' + rowsJ;
+    return '<div class="big">🟡</div><h2>Only if it is essential</h2><p>You have no income right now. If this is rent, food or health, pay it' + (after < 0 ? ' from your emergency fund' : '') + ': that is what the fund is for. If it is not essential, it waits until you earn again.</p>' + rowsJ + goal;
+  }
+  var rows = '<table class="rows" style="text-align:left"><tr><td>Balance now</td><td>' + money(W.bal) + '</td></tr>' +
+    '<tr><td>This purchase</td><td>− ' + money(af.wprice) + '</td></tr>' +
+    '<tr><td>Essentials until payday<div class="muted">' + days + ' day' + (days === 1 ? '' : 's') + ' × ' + money(w.min) + '</div></td><td>− ' + money(need) + '</td></tr>' +
+    '<tr class="total"><td>Truly free after it</td><td>' + money(free) + '</td></tr></table>';
+  if (after < 0) return '<div class="big">🔴</div><h2>No</h2><p>It costs more than the ' + money(Math.max(W.bal, 0)) + ' in your account. Buying it means borrowing or emptying savings.</p>' + rows + goal;
+  if (free < 0) return '<div class="big">🔴</div><h2>Not before payday</h2><p>You could pay for it, but you would be ' + money(-free) + ' short for essentials in the ' + days + ' days until payday.</p>' + rows + goal;
+  if (free < need * 0.5) return '<div class="big">🟡</div><h2>Think it over</h2><p>You can afford it, but it leaves only ' + money(free) + ' of slack until payday. Sleep on it.</p>' + rows + goal;
+  return '<div class="big">🟢</div><h2>Yes, you can</h2><p>After it you still have your essentials covered until payday and ' + money(free) + ' to spare.</p>' + rows + goal;
 }
 
 /* ---------- Rainy-day fund ---------- */
@@ -1822,9 +2032,11 @@ function render() {
   else if (view === "plan") html = viewPlan();
   else if (view === "guide") html = viewGuide();
   else if (view === "budget") html = viewBudget();
+  else if (view === "wallet") html = viewWallet();
+  else if (view === "wtx") html = viewWtx();
   else html = viewHome();
   if (state.moneyType && !state.badges.plan && badgeEarned("plan")) { state.badges.plan = true; save(); }
-  if (view === "home" || view === "play" || view === "tools" || view === "me") html += tabbar(view);
+  if (view === "home" || view === "play" || view === "tools" || view === "me" || view === "wallet") html += tabbar(view);
   profileUpdated = false;
   el.innerHTML = html;
   window.scrollTo(0, 0);
@@ -1911,9 +2123,11 @@ document.getElementById("app").addEventListener("click", function (ev) {
     view = "save";
   } else if (act === "open-afford") {
     view = "afford";
+    if (state.wallet.tx.length && !af.modeChosen) af.mode = "wallet";
+    af.modeChosen = true;
   } else if (act === "af-mode") {
     var am = t.getAttribute("data-v");
-    af.mode = (am === "small" || am === "now") ? am : "big";
+    af.mode = (am === "small" || am === "now" || am === "wallet") ? am : "big";
   } else if (act === "af-preset") {
     af.sprice = parseFloat(t.getAttribute("data-p")) || 0;
     af.times = parseFloat(t.getAttribute("data-n")) || 0;
@@ -1921,13 +2135,71 @@ document.getElementById("app").addEventListener("click", function (ev) {
     guide = { unit: t.getAttribute("data-id"), level: parseInt(t.getAttribute("data-l"), 10) || 0 };
     if (!unitById(guide.unit) || !unitById(guide.unit).levels[guide.level]) return;
     view = "guide";
+  } else if (act === "w-start") {
+    var sb = parseNumber((document.getElementById("ws-start") || {}).value);
+    if (isNaN(sb) || sb < 0) return;
+    wpush("in", sb, { start: true });
+  } else if (act === "w-work") {
+    state.wallet.working = t.getAttribute("data-v") === "1";
+    save();
+  } else if (act === "w-add") {
+    var wk = t.getAttribute("data-k");
+    if (!KIND_NAME[wk]) return;
+    wform = { k: wk, amt: 0, cat: "food", ess: true, note: "", step: "form", err: "" };
+    view = "wtx";
+  } else if (act === "w-cat") {
+    if (!wform) return;
+    wform.cat = t.getAttribute("data-c");
+    wform.ess = !!catById(wform.cat)[3];
+  } else if (act === "w-ess") {
+    if (!wform) return;
+    wform.ess = t.getAttribute("data-v") === "1";
+  } else if (act === "w-save") {
+    if (!wform) return;
+    var box2 = document.getElementById("wf-amt");
+    if (box2 && box2.value !== "" && !isNaN(parseNumber(box2.value))) wform.amt = parseNumber(box2.value);
+    var Ws = wsum();
+    wform.err = "";
+    if (!(wform.amt > 0)) wform.err = "Type an amount first.";
+    else if ((wform.k === "toSave" || wform.k === "toEF") && wform.amt > Ws.bal) wform.err = "You only have " + money(Math.max(Ws.bal, 0)) + " in your main account.";
+    else if (wform.k === "fromSave" && wform.amt > Ws.sav) wform.err = "You only have " + money(Ws.sav) + " in savings.";
+    else if (wform.k === "fromEF" && wform.amt > Ws.ef) wform.err = "You only have " + money(Ws.ef) + " in your emergency fund.";
+    if (!wform.err) {
+      if (wform.k === "out" && !wform.ess && state.wallet.goalAmt > Ws.sav) {
+        wform.step = "remind";
+      } else {
+        wpush(wform.k, wform.amt, wform.k === "out" ? { cat: wform.cat, ess: wform.ess, note: wform.note } : (wform.k === "in" ? { note: wform.note } : {}));
+        view = "wallet";
+      }
+    }
+  } else if (act === "w-remind-spend") {
+    if (!wform) return;
+    wpush("out", wform.amt, { cat: wform.cat, ess: false, note: wform.note });
+    view = "wallet";
+  } else if (act === "w-remind-goal") {
+    if (!wform) return;
+    wpush("toSave", wform.amt, {});
+    view = "wallet";
+  } else if (act === "w-del") {
+    var did = t.getAttribute("data-id"), keep = [];
+    for (var wi = 0; wi < state.wallet.tx.length; wi++) { if (state.wallet.tx[wi].id !== did) keep.push(state.wallet.tx[wi]); }
+    state.wallet.tx = keep;
+    save();
   } else if (act === "open-plan") {
     if (!state.moneyType) return;
     view = "plan";
   } else if (act === "open-budget") {
     view = "budget";
+    var Wb = wsum();
+    if (Wb.mIn > 0 || Wb.mEss > 0 || Wb.mNon > 0) {
+      var cc = Wb.cats;
+      bc = { net: round2(Wb.mIn), house: round2(cc.rent || 0), food: round2((cc.food || 0) + (cc.health || 0)), trans: round2(cc.trans || 0),
+             fun: round2((cc.eat || 0) + (cc.fun || 0)), shop: round2((cc.shop || 0) + (cc.other || 0)), subs: round2(cc.subs || 0), save: round2(Wb.mSaved) };
+      bcFromWallet = true;
+    }
   } else if (act === "open-rainy") {
     view = "rainy";
+    if (state.wallet.tx.length) rd.have = Math.max(0, wsum().ef);
   } else if (act === "open-type") {
     typeQuiz = { i: 0, answers: [] };
     view = "type";
@@ -1958,7 +2230,7 @@ document.getElementById("app").addEventListener("click", function (ev) {
   } else if (act === "change-profile") {
     view = "welcome";
   } else if (act === "reset") {
-    state = { profile: null, xp: 0, done: {}, streak: 0, lastDay: "", useful: {}, badges: {}, used: {} };
+    state = { profile: null, xp: 0, done: {}, streak: 0, lastDay: "", useful: {}, badges: {}, used: {}, wallet: { tx: [], payday: 10, min: 12, goalName: "", goalAmt: 0, working: true } };
     save();
     view = "welcome";
   }
@@ -1975,6 +2247,13 @@ document.getElementById("app").addEventListener("input", function (ev) {
   if (!t || !t.id) return;
   var v = parseFloat(t.value);
   if (isNaN(v)) v = 0;
+  if (t.id === "wf-note") { if (wform) wform.note = String(t.value || "").slice(0, 40); return; }
+  if (t.id === "wf-amt") { if (wform) wform.amt = v; return; }
+  if (t.id === "ws-goalName") { state.wallet.goalName = String(t.value || "").slice(0, 40); save(); return; }
+  if (t.id === "ws-goalAmt") { state.wallet.goalAmt = Math.max(0, v); save(); return; }
+  if (t.id === "ws-payday") { state.wallet.payday = Math.min(31, Math.max(1, Math.round(v) || 10)); save(); return; }
+  if (t.id === "ws-min") { state.wallet.min = Math.max(0, v); save(); return; }
+  if (t.id === "ws-start") return;
   if (t.id === "gross") {
     calcGross = v;
     setOut("calcOut", calcOutHtml(calcGross));
