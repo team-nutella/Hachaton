@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PayDay Path</title>
+<title>STACKED</title>
 <style>
   :root {
     --bg: #f4f1ea;
@@ -226,7 +226,7 @@
 <div id="app"></div>
 
 <script>
-/* PayDay Path – hackathon F4 "Money basics nobody taught us"
+/* STACKED – hackathon F4 "Money basics nobody taught us"
    Single file, no build step, fake example data only, no keys. */
 
 var UNITS = [
@@ -927,7 +927,7 @@ function orderedUnits() {
 }
 
 function topbar() {
-  return '<div class="topbar"><div class="brand">PayDay Path</div>' +
+  return '<div class="topbar"><div class="brand">STACKED</div>' +
     '<div class="stats"><span class="pill">🔥 ' + state.streak + '</span>' +
     '<span class="pill">⭐ ' + state.xp + ' XP</span></div></div>';
 }
@@ -942,7 +942,7 @@ function canvasCard(unit, pain) {
 
 function viewWelcome() {
   var editing = !!state.profile;
-  var h = '<div class="hero"><div class="heroCoin">' + billySvg("waiting", 96) + '</div><h1>' + (editing ? 'Update your profile' : 'PayDay Path') + '</h1></div>' +
+  var h = '<div class="hero"><div class="heroCoin">' + billySvg("waiting", 96) + '</div><h1>' + (editing ? 'Update your profile' : 'STACKED') + '</h1></div>' +
     (editing
       ? '<p>Life changes: a new job, a new flat, a new plan. Pick what fits you now. Your XP, levels and badges stay.</p>'
       : '<p>Money basics for your first job and first flat. Five questions at a time, two minutes a day.</p>') +
@@ -959,7 +959,7 @@ function viewWelcome() {
 
 function viewPain() {
   var u = unitById(draft.unit);
-  var h = '<h1>PayDay Path</h1>' +
+  var h = '<h1>STACKED</h1>' +
     '<div class="card"><div class="step">Step 2 of 2 · Your pain</div>' +
     '<h2>What worries you most?</h2>';
   for (var i = 0; i < u.pains.length; i++) {
@@ -1025,7 +1025,7 @@ function toolCard(icon, title, text, act, label, extra) {
 }
 
 function backBar(tab, label) {
-  return '<div class="topbar"><button class="link" data-act="tab" data-v="' + tab + '">← ' + label + '</button><div class="brand">PayDay Path</div></div>';
+  return '<div class="topbar"><button class="link" data-act="tab" data-v="' + tab + '">← ' + label + '</button><div class="brand">STACKED</div></div>';
 }
 
 function tabbar(active) {
