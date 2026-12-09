@@ -189,6 +189,11 @@
   details.card > summary { font-weight: 800; color: var(--ink); }
   details.card[open] > summary { margin-bottom: 12px; }
   .tab { font-size: 11px; }
+  .mission { border-color: #ecd9a2; background: #fffaf0; }
+  .missionname { font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #9a6a10; margin-top: 4px; }
+  .mission .rules li { font-size: 15px; }
+  .mission.done { border-color: #bfe0cb; background: var(--card); }
+  .missiontext { font-size: 19px; font-weight: 800; line-height: 1.3; margin: 4px 0 8px; font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
   .fact { font-size: 13px; color: var(--muted); border-top: 2px solid var(--line); padding-top: 12px; margin-top: 18px; }
 
   /* ===== Theme: cream, ink and forest green ===== */
@@ -855,6 +860,7 @@ function load() {
         if (typeof saved.trapBest === "number") state.trapBest = saved.trapBest;
         if (saved.moneyType && TYPES[saved.moneyType]) state.moneyType = saved.moneyType;
         if (saved.daily && typeof saved.daily === "object") state.daily = saved.daily;
+        if (saved.mission && typeof saved.mission === "object") state.mission = saved.mission;
       }
     }
   } catch (e) { /* storage unavailable: app still works for this visit */ }
@@ -1123,7 +1129,14 @@ function viewPlay() {
   var dq = dailyQuestion();
   var mt = state.moneyType && TYPES[state.moneyType];
   return topbar() + '<h2>Play</h2>' +
-    toolCard(d.picked === null ? "⚡" : "✅", "Daily challenge", d.picked === null ? "One question, one try, +20 XP. A new one every day." : (d.picked === dq.answer ? "Done for today. +20 XP earned." : "Done for today. Come back tomorrow for a new one."), "open-daily", d.picked === null ? "Take today's challenge" : "See today's answer") +
+    (function () {
+      var ms = missionState(), both = ms.done && d.picked !== null;
+      var text = both ? "Mission and question both done. A new pair unlocks tomorrow."
+        : (ms.done ? "Mission done. Today’s question is still waiting."
+        : (d.picked !== null ? "Question answered. Today’s real-life mission is still waiting."
+        : "One small real-life mission and one question. A new pair every day."));
+      return toolCard(both ? "✅" : "⚡", "Daily challenge", text, "open-daily", both ? "See today's challenge" : "Take today's challenge");
+    })() +
     toolCard("🚩", "Smart or trap?", "Fourteen real-life offers with real numbers. Smart move or trap?", "open-trap", "Play",
       typeof best === "number" ? '<p class="muted center" style="margin:10px 0 0">Best score: ' + best + ' of ' + TRAPS.length + '</p>' : '') +
     toolCard(mt ? mt.icon : "🪞", "What is your money type?", mt ? "You are " + mt.name + ". Five quick questions if you want to check again." : "Five everyday situations. Find out how you really deal with money.", "open-type", mt ? "Take the quiz again" : "Find my type");
@@ -1806,9 +1819,73 @@ function dailyState() {
   return state.daily;
 }
 
+/* Real-life missions: one small thing to do with your own money today. */
+var MISSIONS = [
+  { n: "Balance check", t: "Open your banking app and write down your balance. No judging, just look.", why: "You cannot manage a number you avoid seeing.",
+    how: ["Open your banking app or online bank.", "Find the balance of your main account.", "Write the number down or log it in your wallet here."], act: "tab", v: "wallet", label: "Log it in my wallet" },
+  { n: "Payslip decoder", t: "Find your last payslip and point at three numbers: gross pay, tax and net pay.", why: "Once you have read one payslip, you can read them all.",
+    how: ["Find the payslip in your email or your employer's system. No job yet? Ask a parent or friend to show theirs.", "Find the biggest number at the top: that is gross pay.", "Find the deductions (tax, social insurance) and the amount paid out: that is net pay."], act: "open-calc", label: "Compare with the calculator" },
+  { n: "Rent versus payday", t: "Check two dates: the day your rent is due and the day you get paid. How many days apart are they?", why: "If rent comes first, you need that money ready before payday.",
+    how: ["Look in your rental contract or your last message from the landlord for the rent date.", "Look in your work contract or bank history for your payday.", "Count the days between them. If rent comes first, that is how long last month's money has to last."], act: "tab", v: "wallet", label: "Set my payday in the wallet" },
+  { n: "Subscription audit", t: "List every subscription you pay for. Cancel one you did not use this month.", why: "A €10 subscription you forgot costs €120 a year.",
+    how: ["Open your bank history and search for payments that repeat every month.", "Also check your phone: Settings, then Subscriptions.", "Pick the one you used least and cancel it. You can always come back."] },
+  { n: "The 10-minute pause", t: "Before the next thing you want to buy today, wait ten minutes. Then decide.", why: "Most impulse buys do not survive a ten-minute pause.",
+    how: ["When you feel “I want this”, do not pay yet.", "Set a 10-minute timer and do something else.", "When it rings, ask: do I still want it, and does it fit this month?"], act: "open-afford", label: "Check it in “Can I afford it?”" },
+  { n: "Five-euro habit", t: "Move €5 to savings right now. The amount does not matter, the habit does.", why: "Saving is a habit before it is a sum.",
+    how: ["Open your banking app.", "Transfer €5 to your savings account. No savings account? Opening one counts as the mission.", "Log the move in your wallet here."], act: "tab", v: "wallet", label: "Log it in my wallet" },
+  { n: "Spending diary", t: "Write down everything you spend today, even €1.", why: "One honest day shows where the small money goes.",
+    how: ["Each time you pay today, add it as an expense in the wallet.", "Pick a category and mark it essential or not.", "In the evening, look at the day's total. Any surprise?"], act: "tab", v: "wallet", label: "Log expenses" },
+  { n: "Contract hunt", t: "Find the notice period in your rental contract. If you have no contract, ask your landlord for one.", why: "You want to know this before you need it.",
+    how: ["Open your rental contract (paper, email or PDF).", "Look for the part about ending the contract: words like “notice” or “termination”.", "Note the number of days or months. Living with parents? Ask what theirs was when they rented."] },
+  { n: "Price per kilo", t: "In the shop, compare the price per kilo of two versions of something you buy every week.", why: "The bigger pack is not always the cheaper one.",
+    how: ["Pick one product you buy often, like pasta or coffee.", "On the shelf label, find the small print: price per kilo or per litre.", "Compare two brands or two pack sizes. Which is really cheaper?"] },
+  { n: "Interest check", t: "Look up the interest rate on your savings account. Is it above 0%?", why: "Money at 0% loses value every year.",
+    how: ["Open your banking app and tap your savings account.", "Find “interest rate” in the account details or on the bank's website.", "If it is 0%, check what a savings or term deposit at your bank pays."], act: "open-save", label: "See what interest adds" },
+  { n: "Ask an elder", t: "Ask someone older than you what they wish they had known about money at twenty.", why: "It is the cheapest lesson you will ever get.",
+    how: ["Pick a parent, grandparent, colleague or older friend.", "Ask exactly this: “What do you wish you had known about money at twenty?”", "Write down the one sentence that stuck with you."] },
+  { n: "Unfollow one", t: "Unfollow one account that makes you want to buy things you did not plan to buy.", why: "Fewer triggers, fewer impulse buys.",
+    how: ["Open the app where you see the most ads and hauls.", "Find one account after which you often want to shop.", "Unfollow or mute it. Notice next week if you miss it."] },
+  { n: "Autopilot saving", t: "Set up an automatic transfer to savings for the day after payday.", why: "What moves automatically does not get spent.",
+    how: ["In your banking app, find “standing order” or “periodic payment”.", "Choose your savings account as the receiver and the day after payday as the date.", "Start small, even €10. You can raise it later."] },
+  { n: "Jargon buster", t: "Find one money word in a contract or bank message that you do not understand, and look it up.", why: "Jargon stops being scary once you know ten words.",
+    how: ["Open any letter or message from your bank, landlord or employer.", "Pick one word you would not be able to explain to a friend.", "Look it up in the dictionary here and say the meaning in your own words."], act: "open-gloss", label: "Open the dictionary" },
+  { n: "Market Watch", t: "Pick one company, for example Apple. Check its share price and find out whether it went up or down over the last day.", why: "Share prices move every day. Watching without buying is the safest way to learn how.",
+    how: ["Type “Apple share price” into a search engine.", "Next to the price you will see today's change in green (up) or red (down), in money and in percent.", "Note the direction and the percent. This is practice in reading the market, not a tip to buy anything."] },
+  { n: "Inflation Detective", xp: 25, t: "Find a product your family buys regularly. Compare today's price with an earlier price and work out how its value changed.", why: "Inflation is easiest to understand in your own shopping basket.",
+    how: ["Pick something bought every week: bread, milk, coffee or a bus ticket.", "Find today's price in the shop or online.", "Find an older price: ask a family member, or check an old receipt or order history.", "Subtract old from new. Divide the difference by the old price to get the rise in percent."] },
+  { n: "The 24-hour rule", t: "Choose a thing you would like to buy. Wait 24 hours, then decide whether you still want it.", why: "A day of distance turns “I want it now” into a real decision.",
+    how: ["Pick the thing and put it in the basket or take a screenshot, but do not pay.", "Set a reminder on your phone for the same time tomorrow.", "Tap “I did it” once the reminder is set. Tomorrow, decide: if you still want it and it fits your budget, buy it without guilt."], act: "open-afford", label: "Check if I can afford it" }
+];
+
+function dailyMission() {
+  var day = dayString(new Date()), sum = 7;
+  for (var i = 0; i < day.length; i++) sum = (sum * 17 + day.charCodeAt(i)) % 100000;
+  return MISSIONS[sum % MISSIONS.length];
+}
+
+function missionState() {
+  var today = dayString(new Date());
+  if (!state.mission || state.mission.day !== today) state.mission = { day: today, done: false };
+  return state.mission;
+}
+
+function missionCard() {
+  var m = dailyMission(), ms = missionState(), xp = m.xp || 15;
+  var h = '<div class="card mission' + (ms.done ? ' done' : '') + '"><div class="step">Real-life mission · do it today · +' + xp + ' XP</div>' +
+    '<div class="missionname">' + m.n + '</div><p class="missiontext">' + m.t + '</p>' +
+    '<p class="muted"><b>Why:</b> ' + m.why + '</p>' +
+    '<div class="step" style="margin-top:10px">How to do it</div><ol class="rules">';
+  for (var i = 0; i < m.how.length; i++) h += '<li>' + m.how[i] + '</li>';
+  h += '</ol>';
+  if (ms.done) return h + '<div class="feedback ok" style="margin:12px 0 0"><b>Done. +' + xp + ' XP</b> That was real money practice, not a quiz.</div></div>';
+  return h + (m.act ? '<button class="btn ghost" data-act="' + m.act + '"' + (m.v ? ' data-v="' + m.v + '"' : '') + '>' + m.label + '</button>' : '') +
+    '<button class="btn" data-act="mission-done">I did it</button></div>';
+}
+
 function viewDaily() {
   var d = dailyState(), q = dailyQuestion();
-  var h = backBar("play", "Back to Play") + '<div class="step">Daily challenge · one try · +20 XP</div><h2>' + q.q + '</h2>';
+  var h = backBar("play", "Back to Play") + '<h2>Daily challenge</h2>' + missionCard() +
+    '<div class="step" style="margin-top:6px">Today’s question · one try · +20 XP</div><h2>' + q.q + '</h2>';
   for (var i = 0; i < q.options.length; i++) {
     var cls = "opt";
     if (d.picked !== null) {
@@ -2211,6 +2288,13 @@ document.getElementById("app").addEventListener("click", function (ev) {
   } else if (act === "open-daily") {
     dailyState();
     view = "daily";
+  } else if (act === "mission-done") {
+    var mst = missionState();
+    if (mst.done) return;
+    mst.done = true;
+    state.used.daily = true;
+    state.xp += dailyMission().xp || 15;
+    save();
   } else if (act === "daily-pick") {
     var dd = dailyState();
     if (dd.picked !== null) return;
