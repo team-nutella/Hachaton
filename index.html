@@ -28,7 +28,7 @@
     line-height: 1.45;
     -webkit-text-size-adjust: 100%;
   }
-  #app { max-width: 520px; margin: 0 auto; padding: 16px 16px 48px; min-height: 100vh; }
+  #app { max-width: 520px; margin: 0 auto; padding: 16px 16px 110px; min-height: 100vh; }
   h1 { font-size: 26px; margin: 8px 0 4px; }
   h2 { font-size: 21px; margin: 4px 0 12px; }
   p { margin: 0 0 12px; }
@@ -125,6 +125,23 @@
   .bname { font-weight: 800; font-size: 14px; }
   .badge .muted { font-size: 12px; }
   .newbadge { border-color: var(--gold); background: #fff8ea; }
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: var(--card); border-top: 2px solid var(--line); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); z-index: 4; }
+  .tab { flex: 1; background: none; border: 0; border-radius: 12px; padding: 6px 2px; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .tab .ti { display: block; font-size: 22px; line-height: 1.2; }
+  .tab.on { color: var(--main); background: #efeaff; }
+  .billy .icon.big2 { position: relative; font-size: 30px; }
+  .billy .face { position: absolute; right: -6px; bottom: -6px; font-size: 20px; }
+  .billy.thrilled { border-color: var(--good); }
+  .billy.sad { border-color: var(--bad); }
+  .offer p { font-size: 19px; font-weight: 700; margin: 0; }
+  .smartbtn { background: var(--good); border-bottom-color: #14744a; }
+  .trapbtn { background: var(--bad); border-bottom-color: #a8322c; }
+  .range { display: block; width: 100%; margin: 6px 0 16px; accent-color: var(--main); height: 28px; }
+  .field.sm { font-size: 19px; margin: 4px 0 14px; }
+  label.step { display: block; }
+  .bigNum { font-size: 40px; font-weight: 800; color: var(--good); margin: 4px 0 10px; }
+  .term { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .term:last-child { border-bottom: 0; }
   .fact { font-size: 13px; color: var(--muted); border-top: 2px solid var(--line); padding-top: 12px; margin-top: 18px; }
 </style>
 </head>
@@ -560,6 +577,7 @@ var BADGES = [
   { id: "topic", icon: "🎓", name: "Topic master", how: "Pass all 3 levels of one topic" },
   { id: "calc", icon: "🧮", name: "Number cruncher", how: "Try the payslip calculator" },
   { id: "xp200", icon: "⭐", name: "200 XP club", how: "Earn 200 XP" },
+  { id: "trap", icon: "🕵️", name: "Trap spotter", how: "Spot 9 of 11 in Smart or trap" },
   { id: "all", icon: "👑", name: "Money ready", how: "Pass all 9 levels" }
 ];
 var draft = { unit: null };
@@ -578,6 +596,9 @@ function load() {
         state.lastDay = saved.lastDay || "";
         state.useful = saved.useful || {};
         state.badges = saved.badges || {};
+        if (typeof saved.trapBest === "number") state.trapBest = saved.trapBest;
+        if (saved.moneyType && TYPES[saved.moneyType]) state.moneyType = saved.moneyType;
+        if (saved.daily && typeof saved.daily === "object") state.daily = saved.daily;
       }
     }
   } catch (e) { /* storage unavailable: app still works for this visit */ }
@@ -656,6 +677,7 @@ function badgeEarned(id) {
     return false;
   }
   if (id === "xp200") return state.xp >= 200;
+  if (id === "trap") return typeof state.trapBest === "number" && state.trapBest >= 9;
   if (id === "all") return passedCount() === totalLevels();
   return false;
 }
@@ -701,7 +723,7 @@ function canvasCard(unit, pain) {
 }
 
 function viewWelcome() {
-  var h = '<div class="hero"><div class="heroCoin">🪙</div><h1>PayDay Path</h1></div>' +
+  var h = '<div class="hero"><div class="heroCoin">🐷</div><h1>PayDay Path</h1></div>' +
     '<p>Money basics for your first job and first flat. Five questions at a time, two minutes a day.</p>' +
     (QUOTE ? '<div class="card quote"><p>“' + QUOTE + '”</p><div class="muted">' + QUOTE_WHO + '</div></div>' : '') +
     '<div class="card"><div class="step">Step 1 of 2 · Your job to be done</div>' +
@@ -726,27 +748,52 @@ function viewPain() {
   return h;
 }
 
+function billy() {
+  var today = dayString(new Date());
+  var y = new Date();
+  y.setDate(y.getDate() - 1);
+  if (state.lastDay === today) return { face: "🤩", mood: "thrilled", text: "You practised today. Billy is thrilled." };
+  if (state.lastDay === dayString(y)) return { face: "🙂", mood: "waiting", text: "One level keeps your " + state.streak + "-day streak. Billy is waiting." };
+  if (!state.lastDay) return { face: "🥱", mood: "sleepy", text: "Billy is sleepy. Wake him up with your first level." };
+  return { face: "😢", mood: "sad", text: "Billy missed you. Start a new streak today." };
+}
+
+function billyCard() {
+  var b = billy();
+  return '<div class="card billy ' + b.mood + '"><div class="unit"><div class="icon big2">🐷<span class="face">' + b.face + '</span></div>' +
+    '<div class="info"><div class="title">Billy feels ' + b.mood + '</div><div class="muted">' + b.text + '</div></div></div></div>';
+}
+
+function goalCard() {
+  var doneToday = state.lastDay === dayString(new Date());
+  return '<div class="card goal' + (doneToday ? ' met' : '') + '"><div class="unit"><div class="icon">' + (doneToday ? '✅' : '🎯') + '</div>' +
+    '<div class="info"><div class="title">Today’s goal: pass 1 level</div>' +
+    '<div class="muted">' + (doneToday ? 'Done. Your streak is safe until tomorrow.' : (state.streak > 0 ? 'Two minutes keeps your ' + state.streak + '-day streak alive.' : 'Two minutes. Start your streak today.')) + '</div></div></div></div>';
+}
+
+function toolCard(icon, title, text, act, label, extra) {
+  return '<div class="card"><div class="unit"><div class="icon">' + icon + '</div>' +
+    '<div class="info"><div class="title">' + title + '</div><div class="muted">' + text + '</div></div></div>' +
+    '<button class="btn ghost" data-act="' + act + '">' + label + '</button>' + (extra || '') + '</div>';
+}
+
+function backBar(tab, label) {
+  return '<div class="topbar"><button class="link" data-act="tab" data-v="' + tab + '">← ' + label + '</button><div class="brand">PayDay Path</div></div>';
+}
+
+function tabbar(active) {
+  var tabs = [["home", "🛤️", "Learn"], ["play", "🎮", "Play"], ["tools", "🧰", "Tools"], ["me", "👤", "Me"]];
+  var h = '<nav class="tabbar">';
+  for (var i = 0; i < tabs.length; i++) {
+    h += '<button class="tab' + (tabs[i][0] === active ? ' on' : '') + '" data-act="tab" data-v="' + tabs[i][0] + '"><span class="ti">' + tabs[i][1] + '</span>' + tabs[i][2] + '</button>';
+  }
+  return h + '</nav>';
+}
+
 function viewHome() {
   var prof = state.profile;
-  var pu = unitById(prof.unit);
   var passed = passedCount(), total = totalLevels();
-  var h = topbar() + canvasCard(pu, prof.pain) +
-    (function () {
-      var r = rankInfo();
-      return '<div class="card"><div class="unit"><div class="icon">🏅</div>' +
-        '<div class="info"><div class="title">Rank: ' + r.name + '</div>' +
-        '<div class="muted">' + (r.next ? (r.next.xp - state.xp) + ' XP to ' + r.next.name : 'Top rank reached') + '</div></div></div></div>';
-    })() +
-    (function () {
-      var doneToday = state.lastDay === dayString(new Date());
-      return '<div class="card goal' + (doneToday ? ' met' : '') + '"><div class="unit"><div class="icon">' + (doneToday ? '✅' : '🎯') + '</div>' +
-        '<div class="info"><div class="title">Today’s goal: pass 1 level</div>' +
-        '<div class="muted">' + (doneToday ? 'Done. Your streak is safe until tomorrow.' : (state.streak > 0 ? 'Two minutes keeps your ' + state.streak + '-day streak alive.' : 'Two minutes. Start your streak today.')) + '</div></div></div></div>';
-    })() +
-    '<div class="card"><div class="unit"><div class="icon">🧮</div>' +
-    '<div class="info"><div class="title">Payslip calculator</div>' +
-    '<div class="muted">Type a salary “on paper” and see what you get “in hand” in Lithuania.</div></div></div>' +
-    '<button class="btn ghost" data-act="open-calc">Open calculator</button></div>' +
+  var h = topbar() + billyCard() + goalCard() +
     '<h2>Your path</h2>' +
     '<div class="muted">' + passed + ' of ' + total + ' levels passed</div>' +
     '<div class="bar"><div style="width:' + Math.round(passed / total * 100) + '%"></div></div>';
@@ -780,6 +827,37 @@ function viewHome() {
     }
     h += '</div>';
   }
+  return h;
+}
+
+function viewPlay() {
+  var best = state.trapBest;
+  var d = dailyState();
+  var dq = dailyQuestion();
+  var mt = state.moneyType && TYPES[state.moneyType];
+  return topbar() + '<h2>Play</h2>' +
+    toolCard(d.picked === null ? "⚡" : "✅", "Daily challenge", d.picked === null ? "One question, one try, +20 XP. A new one every day." : (d.picked === dq.answer ? "Done for today. +20 XP earned." : "Done for today. Come back tomorrow for a new one."), "open-daily", d.picked === null ? "Take today's challenge" : "See today's answer") +
+    toolCard("🚩", "Smart or trap?", "Eleven real-life money offers. Decide fast: smart move or trap?", "open-trap", "Play",
+      typeof best === "number" ? '<p class="muted center" style="margin:10px 0 0">Best score: ' + best + ' of ' + TRAPS.length + '</p>' : '') +
+    toolCard(mt ? mt.icon : "🪞", "What is your money type?", mt ? "You are " + mt.name + ". Five quick questions if you want to check again." : "Five everyday situations. Find out how you really deal with money.", "open-type", mt ? "Take the quiz again" : "Find my type");
+}
+
+function viewTools() {
+  return topbar() + '<h2>Tools</h2>' +
+    toolCard("🧮", "Payslip calculator", "Type a salary “on paper” and see what you get “in hand” in Lithuania.", "open-calc", "Open calculator") +
+    toolCard("🎚️", "Savings slider", "Slide to see what a small monthly amount turns into.", "open-save", "Open slider") +
+    toolCard("🛍️", "Can I afford it?", "Check a purchase against your real free money before you buy.", "open-afford", "Check a purchase") +
+    toolCard("☔", "Rainy-day fund", "Work out your safety cushion and when you will have it.", "open-rainy", "Plan my fund");
+}
+
+function viewMe() {
+  var prof = state.profile;
+  var pu = unitById(prof.unit);
+  var r = rankInfo();
+  var h = topbar() + '<h2>Me</h2>' + canvasCard(pu, prof.pain) +
+    '<div class="card"><div class="unit"><div class="icon">🏅</div>' +
+    '<div class="info"><div class="title">Rank: ' + r.name + '</div>' +
+    '<div class="muted">' + (r.next ? (r.next.xp - state.xp) + ' XP to ' + r.next.name : 'Top rank reached') + '</div></div></div></div>';
   h += '<h2>Badges</h2><div class="card"><div class="badges">';
   for (var b = 0; b < BADGES.length; b++) {
     var got = !!state.badges[BADGES[b].id];
@@ -787,10 +865,280 @@ function viewHome() {
       '<div class="bname">' + BADGES[b].name + '</div><div class="muted">' + BADGES[b].how + '</div></div>';
   }
   h += '</div></div>';
+  if (state.moneyType && TYPES[state.moneyType]) {
+    h += '<h2>Money type</h2><div class="card"><div class="unit"><div class="icon">' + TYPES[state.moneyType].icon + '</div>' +
+      '<div class="info"><div class="title">' + TYPES[state.moneyType].name + '</div><div class="muted">' + TYPES[state.moneyType].tip + '</div></div></div></div>';
+  }
+  h += '<h2>Dictionary</h2>' +
+    toolCard("📖", "Money jargon dictionary", GLOSS.length + ' words from payslips, rental contracts and loan offers, in plain language.', "open-gloss", "Open dictionary");
   h += '<div class="fact">Why this exists: only 18% of EU citizens have high financial literacy, and young people score lower (Eurobarometer, 2023). All examples in this app use made-up numbers.</div>' +
     '<button class="link" data-act="change-profile">Change my profile</button> · ' +
     '<button class="link" data-act="reset">Reset progress</button>';
   return h;
+}
+
+/* ---------- Smart or trap? ---------- */
+var TRAPS = [
+  { t: "“Phone for €0 today!” Small print: 24 × €45 with a two-year contract.", smart: false, why: "24 × 45 = €1,080. “€0 today” hides the total. Always multiply the monthly payment by the months." },
+  { t: "A savings account paying 3% a year, no fees, money available any time.", smart: true, why: "Clear rate, no fees, no lock-in. A simple home for an emergency fund." },
+  { t: "“Guaranteed 20% profit every month, zero risk.”", smart: false, why: "High return with no risk does not exist. “Guaranteed” plus “no risk” is the classic sign of a scam." },
+  { t: "An automatic transfer of €50 to savings on every payday.", smart: true, why: "You decide once and it happens every month. Saving first beats saving what is left." },
+  { t: "Quick loan: €300 in 15 minutes. APR 180%.", smart: false, why: "APR is the yearly cost of the loan. 180% is extremely expensive. Speed is the bait." },
+  { t: "Comparing three offers before you sign a phone or internet plan.", smart: true, why: "Ten minutes of comparing can save you money every month for two years." },
+  { t: "Landlord: “Pay the deposit in cash today, we will do the contract later.”", smart: false, why: "Cash with no contract and no receipt leaves you with no proof. Contract first, then a bank transfer." },
+  { t: "Influencer: “This coin will 10× by Friday. Link in bio.”", smart: false, why: "Nobody knows next week's price, and the person posting often earns from your click. Hype is not evidence." },
+  { t: "A 15% student discount on something you already planned to buy.", smart: true, why: "A discount is a real saving only when you were going to buy the thing anyway. Here you were." },
+  { t: "“Only 2 left! Offer ends in 05:00.” You had not planned to buy it.", smart: false, why: "Countdowns and “only 2 left” are pressure tricks. If you did not want it before the timer, you do not need it now." },
+  { t: "Employer: “Part of your salary in an envelope, so you get more in hand.”", smart: false, why: "Envelope pay is illegal and builds no pension, sick pay or proof of income for a landlord or a bank. You lose more than you gain." }
+];
+var trap = null;
+
+function viewTrap() {
+  var n = TRAPS.length, h;
+  if (trap.i >= n) {
+    var good = trap.correct >= 9;
+    h = topbar() + (good ? confetti() : '') +
+      '<div class="card center pop"><div class="big">' + (good ? '🕵️' : '👀') + '</div>' +
+      '<h2>' + trap.correct + ' of ' + n + ' spotted</h2>' +
+      '<p class="muted">' + (good ? 'Hard to fool. Billy is proud.' : 'The traps get easier to see with practice.') + ' Best score: ' + state.trapBest + '.</p></div>';
+    for (var bi = 0; bi < trap.newBadges.length; bi++) {
+      h += '<div class="card center pop newbadge"><div class="step">New badge</div><div class="big">' + trap.newBadges[bi].icon + '</div><b>' + trap.newBadges[bi].name + '</b><div class="muted">' + trap.newBadges[bi].how + '</div></div>';
+    }
+    return h + '<button class="btn" data-act="open-trap">Play again</button><button class="btn ghost" data-act="tab" data-v="play">Back to Play</button>';
+  }
+  var c = TRAPS[trap.i];
+  h = '<div class="topbar"><button class="link" data-act="tab" data-v="play">✕ Quit</button>' +
+    '<span class="pill">✅ ' + trap.correct + '</span><span class="pill">' + (trap.i + 1) + ' / ' + n + '</span></div>' +
+    '<div class="bar"><div style="width:' + Math.round((trap.i + (trap.picked !== null ? 1 : 0)) / n * 100) + '%"></div></div>' +
+    '<div class="card offer"><div class="step">The offer</div><p>' + c.t + '</p></div>';
+  if (trap.picked === null) {
+    h += '<div class="thumbs"><button class="btn smartbtn" data-act="trap-pick" data-v="smart">👍 Smart</button>' +
+      '<button class="btn trapbtn" data-act="trap-pick" data-v="trap">🚩 Trap</button></div>';
+  } else {
+    var ok = (trap.picked === "smart") === c.smart;
+    h += '<div class="feedback ' + (ok ? 'ok' : 'no') + '"><div class="verdict">' + (ok ? 'Right! +5 XP' : 'Not this time.') + ' It is ' + (c.smart ? 'a smart move 👍' : 'a trap 🚩') + '</div><p style="margin:0">' + c.why + '</p></div>' +
+      '<button class="btn" data-act="trap-next">' + (trap.i + 1 < n ? 'Next offer' : 'See my score') + '</button>';
+  }
+  return h;
+}
+
+/* ---------- Savings slider ---------- */
+var sv = { m: 50, y: 5, r: 3 };
+
+function saveOutHtml() {
+  var n = 12 * sv.y, put = sv.m * n;
+  var fv = sv.r > 0 ? sv.m * ((Math.pow(1 + sv.r / 1200, n) - 1) / (sv.r / 1200)) : put;
+  return '<div class="step">€' + sv.m + ' a month · ' + sv.y + ' year' + (sv.y === 1 ? '' : 's') + ' · ' + sv.r + '% a year</div>' +
+    '<div class="bigNum">' + money(fv) + '</div>' +
+    '<table class="rows"><tr><td>You put in</td><td>' + money(put) + '</td></tr>' +
+    '<tr><td>Interest adds</td><td>' + money(fv - put) + '</td></tr></table>' +
+    '<p class="muted" style="margin:10px 0 0">That is about ' + money(sv.m / 30) + ' a day.</p>';
+}
+
+function viewSave() {
+  return backBar("tools", "Back to tools") + '<h2>Savings slider</h2>' +
+    '<div class="card">' +
+    '<label class="step" for="sv-m">How much a month?</label><input class="range" id="sv-m" type="range" min="10" max="500" step="10" value="' + sv.m + '">' +
+    '<label class="step" for="sv-y">For how many years?</label><input class="range" id="sv-y" type="range" min="1" max="10" step="1" value="' + sv.y + '">' +
+    '<label class="step" for="sv-r">Interest per year, %</label><input class="range" id="sv-r" type="range" min="0" max="8" step="1" value="' + sv.r + '">' +
+    '</div><div class="card center" id="saveOut">' + saveOutHtml() + '</div>' +
+    '<div class="fact">A simple estimate with interest added every month. Real accounts and investments vary, and investments can also lose value.</div>';
+}
+
+/* ---------- Can I afford it? ---------- */
+var af = { net: 1000, fix: 650, price: 200 };
+
+function affordOutHtml() {
+  if (!(af.net > 0) || !(af.price > 0)) return '<p class="muted">Fill in your pay and the price to get a verdict.</p>';
+  var free = af.net - af.fix;
+  var hours = Math.round(af.price / (af.net / 160));
+  var work = '<p class="muted" style="margin:10px 0 0">At a full-time job that is about ' + hours + ' hour' + (hours === 1 ? '' : 's') + ' of your work.</p>';
+  if (free <= 0) return '<div class="big">🔴</div><h2>Not right now</h2><p>Your fixed costs already take all of your pay, so this would come from savings or debt.</p>' + work;
+  var share = af.price / free, pct = Math.round(share * 100);
+  if (share <= 0.3) return '<div class="big">🟢</div><h2>Yes, comfortably</h2><p>It takes ' + pct + '% of the ' + money(free) + ' you have left after fixed costs this month.</p>' + work;
+  if (share <= 1) return '<div class="big">🟡</div><h2>Yes, but it will pinch</h2><p>It takes ' + pct + '% of the ' + money(free) + ' you have left after fixed costs. Little remains for the rest of the month.</p>' + work;
+  var perMonth = free / 2, months = Math.ceil(af.price / perMonth);
+  return '<div class="big">🔴</div><h2>Not this month</h2><p>It costs more than the ' + money(free) + ' you have left after fixed costs. Put aside ' + money(perMonth) + ' a month and you can buy it in ' + months + ' month' + (months === 1 ? '' : 's') + ' without borrowing.</p>' + work;
+}
+
+function viewAfford() {
+  return backBar("tools", "Back to tools") + '<h2>Can I afford it?</h2>' +
+    '<div class="card">' +
+    '<label class="step" for="af-net">My net pay per month, €</label><input class="field sm" id="af-net" type="number" inputmode="decimal" min="0" value="' + af.net + '">' +
+    '<label class="step" for="af-fix">My fixed costs per month (rent, bills, transport), €</label><input class="field sm" id="af-fix" type="number" inputmode="decimal" min="0" value="' + af.fix + '">' +
+    '<label class="step" for="af-price">Price of the thing I want, €</label><input class="field sm" id="af-price" type="number" inputmode="decimal" min="0" value="' + af.price + '">' +
+    '</div><div class="card center" id="affordOut">' + affordOutHtml() + '</div>' +
+    '<div class="fact">A rule of thumb, not financial advice: up to 30% of your free money is comfortable, up to 100% is possible, above that it is better to save first.</div>';
+}
+
+/* ---------- Rainy-day fund ---------- */
+var rd = { cost: 700, months: 3, have: 0, per: 50 };
+
+function rainyOutHtml() {
+  if (!(rd.cost > 0)) return '<p class="muted">Type your essential monthly costs to see your target.</p>';
+  var target = rd.cost * rd.months;
+  var left = Math.max(0, target - rd.have);
+  var pct = Math.min(100, Math.round(rd.have / target * 100));
+  var h = '<div class="step">Your rainy-day target · ' + rd.months + ' months of essentials</div>' +
+    '<div class="bigNum">' + money(target) + '</div>' +
+    '<div class="bar"><div style="width:' + pct + '%"></div></div>' +
+    '<p class="muted" style="margin:0 0 10px">' + pct + '% saved · ' + money(left) + ' to go</p>';
+  if (left === 0) return h + '<p><b>You are covered.</b> Billy can relax: a lost job or a broken laptop will not push you into debt.</p>';
+  if (!(rd.per > 0)) return h + '<p>Choose a monthly amount to see when you get there.</p>';
+  var n = Math.ceil(left / rd.per);
+  var yrs = Math.floor(n / 12), mo = n % 12;
+  var when = (yrs ? yrs + ' year' + (yrs === 1 ? '' : 's') : '') + (yrs && mo ? ' and ' : '') + (mo || !yrs ? mo + ' month' + (mo === 1 ? '' : 's') : '');
+  return h + '<p>Saving <b>' + money(rd.per) + '</b> a month, you get there in <b>' + when + '</b>.</p>' +
+    '<p class="muted" style="margin:0">First milestone: one month of essentials, ' + money(rd.cost) + '.</p>';
+}
+
+function viewRainy() {
+  return backBar("tools", "Back to tools") + '<h2>Rainy-day fund</h2>' +
+    '<p class="muted">Money for a lost job or a big surprise bill, so you never need a quick loan.</p>' +
+    '<div class="card">' +
+    '<label class="step" for="rd-cost">My essential costs per month (rent, food, bills), €</label><input class="field sm" id="rd-cost" type="number" inputmode="decimal" min="0" value="' + rd.cost + '">' +
+    '<label class="step" for="rd-months">How many months should it cover? (3 to 6)</label><input class="range" id="rd-months" type="range" min="3" max="6" step="1" value="' + rd.months + '">' +
+    '<label class="step" for="rd-have">Already saved, €</label><input class="field sm" id="rd-have" type="number" inputmode="decimal" min="0" value="' + rd.have + '">' +
+    '<label class="step" for="rd-per">I can put aside per month, €</label><input class="field sm" id="rd-per" type="number" inputmode="decimal" min="0" value="' + rd.per + '">' +
+    '</div><div class="card center" id="rainyOut">' + rainyOutHtml() + '</div>';
+}
+
+/* ---------- What is your money type? ---------- */
+var TYPES = {
+  S: { icon: "🐿️", name: "The Saver", good: "Money in the account makes you feel safe, and you rarely buy on impulse.", watch: "Saving can turn into fear of spending on things that matter, and cash at 0% loses value to inflation.", tip: "Give your savings a job. Try the savings slider.", act: "open-save", label: "Open the savings slider" },
+  E: { icon: "🎉", name: "The Enjoyer", good: "You know money is for living, and you are generous with yourself and friends.", watch: "The month is often longer than the money, and “pay later” offers are built for you.", tip: "Check a purchase against your free money before you tap “buy”.", act: "open-afford", label: "Try “Can I afford it?”" },
+  P: { icon: "🗺️", name: "The Planner", good: "You like knowing where every euro goes, and surprises rarely catch you.", watch: "A plan with no buffer breaks at the first surprise bill.", tip: "Build the one thing every plan needs: a rainy-day fund.", act: "open-rainy", label: "Plan my rainy-day fund" },
+  A: { icon: "🙈", name: "The Avoider", good: "You do not let money run your mood, and you focus on other things in life.", watch: "Not looking does not make bills smaller. Small problems grow quietly.", tip: "Start with one number: what really lands in your account each month.", act: "open-calc", label: "Open the payslip calculator" }
+};
+var TYPE_QS = [
+  { q: "Payday. What do you do first?", o: [["Move some money to savings", "S"], ["Treat myself, I earned it", "E"], ["Split it by my budget", "P"], ["Nothing. I do not really check", "A"]] },
+  { q: "Trainers you like are 40% off. You…", o: [["Skip them. I do not need trainers", "S"], ["Buy them right away", "E"], ["Check if they fit this month's budget", "P"], ["Buy them and do not look at the balance", "A"]] },
+  { q: "Your banking app is…", o: [["Where I watch my balance grow", "S"], ["Where I check what I can spend today", "E"], ["Where I track my categories", "P"], ["An app I avoid opening", "A"]] },
+  { q: "You unexpectedly get €200. It goes to…", o: [["Savings, all of it", "S"], ["A weekend away", "E"], ["Part saved, part for fun", "P"], ["No idea. It will just disappear", "A"]] },
+  { q: "The word “budget” makes you feel…", o: [["Safe", "S"], ["Restricted", "E"], ["In control", "P"], ["Stressed", "A"]] }
+];
+var typeQuiz = null;
+
+function typeResult(answers) {
+  var count = { P: 0, S: 0, E: 0, A: 0 }, best = "P";
+  for (var i = 0; i < answers.length; i++) count[answers[i]] += 1;
+  for (var k in count) { if (count.hasOwnProperty(k) && count[k] > count[best]) best = k; }
+  return best;
+}
+
+function typeCardHtml(code) {
+  var t = TYPES[code];
+  return '<div class="card center pop"><div class="big">' + t.icon + '</div><h2>' + t.name + '</h2>' +
+    '<div class="canvas" style="text-align:left">' +
+    '<div class="row"><span class="tag gain">Strong</span><span>' + t.good + '</span></div>' +
+    '<div class="row"><span class="tag pain">Watch</span><span>' + t.watch + '</span></div>' +
+    '<div class="row"><span class="tag job">Next</span><span>' + t.tip + '</span></div></div></div>' +
+    '<button class="btn" data-act="' + t.act + '">' + t.label + '</button>';
+}
+
+function viewType() {
+  if (typeQuiz.i >= TYPE_QS.length) {
+    return topbar() + '<div class="step center">Your money type</div>' + typeCardHtml(state.moneyType) +
+      '<button class="btn ghost" data-act="open-type">Take the quiz again</button>' +
+      '<button class="btn ghost" data-act="tab" data-v="play">Back to Play</button>' +
+      '<div class="fact">A playful self-check built from five everyday situations, not a psychological test.</div>';
+  }
+  var q = TYPE_QS[typeQuiz.i];
+  var h = '<div class="topbar"><button class="link" data-act="tab" data-v="play">✕ Quit</button><span class="pill">' + (typeQuiz.i + 1) + ' / ' + TYPE_QS.length + '</span></div>' +
+    '<div class="bar"><div style="width:' + Math.round(typeQuiz.i / TYPE_QS.length * 100) + '%"></div></div><h2>' + q.q + '</h2>';
+  for (var i = 0; i < q.o.length; i++) {
+    h += '<button class="opt" data-act="type-pick" data-v="' + q.o[i][1] + '">' + q.o[i][0] + '</button>';
+  }
+  return h;
+}
+
+/* ---------- Daily challenge: one question a day ---------- */
+function dailyPool() {
+  var pool = [];
+  for (var i = 0; i < UNITS.length; i++) {
+    for (var j = 0; j < UNITS[i].levels.length; j++) {
+      var qs = UNITS[i].levels[j].questions;
+      for (var k = 0; k < qs.length; k++) { if (qs[k].type !== "num") pool.push(qs[k]); }
+    }
+  }
+  return pool;
+}
+
+function dailyQuestion() {
+  var day = dayString(new Date()), sum = 0, pool = dailyPool();
+  for (var i = 0; i < day.length; i++) sum = (sum * 31 + day.charCodeAt(i)) % 100000;
+  return pool[sum % pool.length];
+}
+
+function dailyState() {
+  var today = dayString(new Date());
+  if (!state.daily || state.daily.day !== today) state.daily = { day: today, picked: null };
+  return state.daily;
+}
+
+function viewDaily() {
+  var d = dailyState(), q = dailyQuestion();
+  var h = backBar("play", "Back to Play") + '<div class="step">Daily challenge · one try · +20 XP</div><h2>' + q.q + '</h2>';
+  for (var i = 0; i < q.options.length; i++) {
+    var cls = "opt";
+    if (d.picked !== null) {
+      if (i === q.answer) cls += " correct";
+      else if (i === d.picked) cls += " wrong";
+    }
+    h += '<button class="' + cls + '" data-act="daily-pick" data-i="' + i + '"' + (d.picked !== null ? ' disabled' : '') + '>' + q.options[i] + '</button>';
+  }
+  if (d.picked !== null) {
+    var ok = d.picked === q.answer;
+    h += '<div class="feedback ' + (ok ? 'ok' : 'no') + '"><div class="verdict">' + (ok ? 'Nailed it! +20 XP' : 'Not today. Here is the trick:') + '</div>' +
+      (q.tip ? '<div class="tipline"><span class="coin">🐷</span><span>' + q.tip + '</span></div>' : '') +
+      '<details><summary>Why?</summary><p>' + q.why + '</p></details></div>' +
+      '<p class="muted center">A new challenge unlocks tomorrow.</p>';
+  }
+  return h;
+}
+
+/* ---------- Money jargon dictionary ---------- */
+var GLOSS = [
+  ["Gross pay", "LT: „ant popieriaus“, bruto", "Your salary before any deductions. The number in job ads and contracts."],
+  ["Net pay", "LT: „į rankas“, neto", "What actually arrives in your bank account after tax and social insurance."],
+  ["Income tax", "LT: GPM", "Tax on what you earn. Your employer withholds it and pays it for you."],
+  ["Social insurance", "LT: Sodra, VSD", "Contributions that fund pensions, sick pay and parental benefits."],
+  ["Health insurance", "LT: PSD", "A contribution that gives you access to public healthcare."],
+  ["Tax-free amount", "LT: NPD", "The part of your pay on which income tax is not charged. It shrinks as your salary grows."],
+  ["Minimum wage", "LT: MMA", "The lowest monthly salary an employer may pay for full-time work."],
+  ["Payslip", "LT: atlyginimo lapelis", "The monthly statement showing your gross pay, each deduction and your net pay."],
+  ["Budget", "LT: biudžetas", "A plan for where your money goes this month, made before you spend it."],
+  ["Fixed costs", "LT: pastovios išlaidos", "Costs that repeat every month at about the same amount, such as rent."],
+  ["Emergency fund", "LT: „juodai dienai“", "Money kept aside for a lost job or a big surprise bill. A common target is 3 to 6 months of essentials."],
+  ["Inflation", "LT: infliacija", "Prices rising over time, so the same money buys less."],
+  ["Interest", "LT: palūkanos", "The price of borrowing money, or the reward for saving it, as a yearly percentage."],
+  ["Compound interest", "LT: sudėtinės palūkanos", "Interest earned on earlier interest. It speeds up savings and debts alike."],
+  ["APR", "LT: BVKKMN", "The yearly cost of a loan with interest and required fees included. Use it to compare loans."],
+  ["Buy now, pay later (BNPL)", "LT: „pirk dabar, mokėk vėliau“", "Splitting a purchase into later payments. Often free only if every payment is on time."],
+  ["Overdraft", "LT: sąskaitos kreditas", "Borrowing from the bank when your balance goes below zero, usually with interest."],
+  ["Credit history", "LT: kredito istorija", "The record of how you repaid past debts. Lenders check it before lending to you."],
+  ["Guarantor", "LT: laiduotojas", "A person who promises to repay someone else's loan if they do not."],
+  ["Deposit", "LT: užstatas", "Money a landlord holds as security and returns if the flat is fine and nothing is owed."],
+  ["Notice period", "LT: įspėjimo terminas", "How far ahead you must announce that you are ending a rental or a job."],
+  ["Utilities", "LT: komunaliniai", "Heating, electricity, water and similar bills, often paid on top of the rent."]
+];
+var glossQ = "";
+
+function glossOutHtml() {
+  var q = glossQ.toLowerCase().replace(/^\s+|\s+$/g, ""), h = "", n = 0;
+  for (var i = 0; i < GLOSS.length; i++) {
+    var g = GLOSS[i];
+    if (q && (g[0] + " " + g[1] + " " + g[2]).toLowerCase().indexOf(q) === -1) continue;
+    n++;
+    h += '<div class="term"><b>' + g[0] + '</b> <span class="muted">' + g[1] + '</span><div>' + g[2] + '</div></div>';
+  }
+  return n ? h : '<p class="muted">No word found. Try a shorter search.</p>';
+}
+
+function viewGloss() {
+  return backBar("me", "Back to Me") + '<h2>Money jargon dictionary</h2>' +
+    '<input class="field sm" id="gl-q" type="search" autocomplete="off" placeholder="Search, e.g. APR or neto" value="' + glossQ.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;") + '">' +
+    '<div class="card" id="glossOut" style="margin-top:12px">' + glossOutHtml() + '</div>';
 }
 
 function viewLesson() {
@@ -825,7 +1173,7 @@ function viewLesson() {
     var ok = isCorrect(q, lesson.picked);
     h += '<div class="feedback ' + (ok ? 'ok' : 'no') + '">' +
       '<div class="verdict">' + (ok ? CHEERS[lesson.index % CHEERS.length] + ' +10 XP' : (q.type === "num" ? 'Not quite. The answer is ' + showValue(q, q.value) + '.' : 'Not quite. Here is the trick:')) + '</div>' +
-      (q.tip ? '<div class="tipline"><span class="coin">🪙</span><span>' + q.tip + '</span></div>' : '') +
+      (q.tip ? '<div class="tipline"><span class="coin">🐷</span><span>' + q.tip + '</span></div>' : '') +
       '<details><summary>Why?</summary><p>' + q.why + '</p></details></div>' +
       '<button class="btn" data-act="next">' + (lesson.hearts <= 0 ? 'Out of hearts · see result' : (lesson.index + 1 < qs.length ? 'Continue' : 'Finish level')) + '</button>';
   }
@@ -918,7 +1266,7 @@ function calcOutHtml(g) {
 }
 
 function viewCalc() {
-  return '<div class="topbar"><button class="link" data-act="home">← Back to my path</button><div class="brand">PayDay Path</div></div>' +
+  return backBar("tools", "Back to tools") +
     '<h2>Payslip calculator</h2>' +
     '<p class="muted">Lithuania, 2026 rules. Type the monthly salary written in a job ad or contract.</p>' +
     '<div class="card"><div class="step">Gross salary per month, €</div>' +
@@ -940,7 +1288,18 @@ function render() {
   else if (view === "lesson") html = viewLesson();
   else if (view === "result") html = viewResult();
   else if (view === "calc") html = viewCalc();
+  else if (view === "play") html = viewPlay();
+  else if (view === "tools") html = viewTools();
+  else if (view === "me") html = viewMe();
+  else if (view === "trap") html = viewTrap();
+  else if (view === "save") html = viewSave();
+  else if (view === "afford") html = viewAfford();
+  else if (view === "gloss") html = viewGloss();
+  else if (view === "rainy") html = viewRainy();
+  else if (view === "type") html = viewType();
+  else if (view === "daily") html = viewDaily();
   else html = viewHome();
+  if (view === "home" || view === "play" || view === "tools" || view === "me") html += tabbar(view);
   el.innerHTML = html;
   window.scrollTo(0, 0);
 }
@@ -1000,6 +1359,49 @@ document.getElementById("app").addEventListener("click", function (ev) {
   } else if (act === "useful") {
     state.useful[levelKey(lesson.unit, lesson.level)] = t.getAttribute("data-v");
     save();
+  } else if (act === "tab") {
+    view = t.getAttribute("data-v");
+  } else if (act === "open-trap") {
+    trap = { i: 0, picked: null, correct: 0, newBadges: [] };
+    view = "trap";
+  } else if (act === "trap-pick") {
+    if (!trap || trap.picked !== null || trap.i >= TRAPS.length) return;
+    trap.picked = t.getAttribute("data-v");
+    if ((trap.picked === "smart") === TRAPS[trap.i].smart) { trap.correct += 1; state.xp += 5; save(); }
+  } else if (act === "trap-next") {
+    if (!trap || trap.picked === null) return;
+    trap.i += 1;
+    trap.picked = null;
+    if (trap.i >= TRAPS.length) {
+      if (typeof state.trapBest !== "number" || trap.correct > state.trapBest) state.trapBest = trap.correct;
+      trap.newBadges = awardBadges();
+      save();
+    }
+  } else if (act === "open-save") {
+    view = "save";
+  } else if (act === "open-afford") {
+    view = "afford";
+  } else if (act === "open-rainy") {
+    view = "rainy";
+  } else if (act === "open-type") {
+    typeQuiz = { i: 0, answers: [] };
+    view = "type";
+  } else if (act === "type-pick") {
+    if (!typeQuiz || typeQuiz.i >= TYPE_QS.length) return;
+    typeQuiz.answers.push(t.getAttribute("data-v"));
+    typeQuiz.i += 1;
+    if (typeQuiz.i >= TYPE_QS.length) { state.moneyType = typeResult(typeQuiz.answers); save(); }
+  } else if (act === "open-daily") {
+    dailyState();
+    view = "daily";
+  } else if (act === "daily-pick") {
+    var dd = dailyState();
+    if (dd.picked !== null) return;
+    dd.picked = parseInt(t.getAttribute("data-i"), 10);
+    if (dd.picked === dailyQuestion().answer) state.xp += 20;
+    save();
+  } else if (act === "open-gloss") {
+    view = "gloss";
   } else if (act === "open-calc") {
     view = "calc";
     if (awardBadges("calc").length) save();
@@ -1017,13 +1419,32 @@ document.getElementById("app").addEventListener("click", function (ev) {
   render();
 });
 
+function setOut(id, html) {
+  var out = document.getElementById(id);
+  if (out) out.innerHTML = html;
+}
+
 document.getElementById("app").addEventListener("input", function (ev) {
   var t = ev.target;
-  if (!t || t.id !== "gross") return;
+  if (!t || !t.id) return;
   var v = parseFloat(t.value);
-  calcGross = isNaN(v) ? 0 : v;
-  var out = document.getElementById("calcOut");
-  if (out) out.innerHTML = calcOutHtml(calcGross);
+  if (isNaN(v)) v = 0;
+  if (t.id === "gross") {
+    calcGross = v;
+    setOut("calcOut", calcOutHtml(calcGross));
+  } else if (t.id.indexOf("sv-") === 0) {
+    sv[t.id.slice(3)] = v;
+    setOut("saveOut", saveOutHtml());
+  } else if (t.id.indexOf("af-") === 0) {
+    af[t.id.slice(3)] = v;
+    setOut("affordOut", affordOutHtml());
+  } else if (t.id.indexOf("rd-") === 0) {
+    rd[t.id.slice(3)] = v;
+    setOut("rainyOut", rainyOutHtml());
+  } else if (t.id === "gl-q") {
+    glossQ = String(t.value || "");
+    setOut("glossOut", glossOutHtml());
+  }
 });
 
 document.getElementById("app").addEventListener("keydown", function (ev) {
