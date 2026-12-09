@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PayDay Path</title>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --ink: #1d1b2f;
+    --muted: #6b6880;
+    --main: #5b3df5;
+    --main-dark: #3f27c2;
+    --good: #1f9d61;
+    --good-bg: #e2f6ec;
+    --bad: #d6453d;
+    --bad-bg: #fde8e6;
+    --gold: #f5a623;
+    --line: #e3dfd3;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+    -webkit-text-size-adjust: 100%;
+  }
+  #app { max-width: 520px; margin: 0 auto; padding: 16px 16px 48px; min-height: 100vh; }
+  h1 { font-size: 26px; margin: 8px 0 4px; }
+  h2 { font-size: 21px; margin: 4px 0 12px; }
+  p { margin: 0 0 12px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .brand { font-weight: 800; font-size: 18px; color: var(--main); }
+  .stats { display: flex; gap: 8px; }
+  .pill { background: var(--card); border: 2px solid var(--line); border-radius: 999px; padding: 4px 10px; font-weight: 700; font-size: 14px; }
+  .card { background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+  .step { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--main); margin-bottom: 4px; }
+  button { font: inherit; cursor: pointer; }
+  .opt {
+    display: block; width: 100%; text-align: left; background: var(--card); color: var(--ink);
+    border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 14px;
+    padding: 14px; margin-bottom: 10px; font-size: 16px; font-weight: 600;
+  }
+  .opt:active { transform: translateY(2px); border-bottom-width: 2px; }
+  .opt.correct { background: var(--good-bg); border-color: var(--good); }
+  .opt.wrong { background: var(--bad-bg); border-color: var(--bad); }
+  .opt[disabled] { cursor: default; opacity: 1; }
+  .btn {
+    display: block; width: 100%; background: var(--main); color: #fff; border: 0;
+    border-bottom: 4px solid var(--main-dark); border-radius: 14px; padding: 14px;
+    font-size: 17px; font-weight: 800; margin-top: 6px;
+  }
+  .btn:active { transform: translateY(2px); border-bottom-width: 2px; }
+  .btn.ghost { background: transparent; color: var(--main); border: 2px solid var(--main); }
+  .link { background: none; border: 0; color: var(--muted); text-decoration: underline; font-size: 13px; padding: 8px 0; }
+  .bar { height: 12px; background: var(--line); border-radius: 999px; overflow: hidden; margin: 6px 0 16px; }
+  .bar > div { height: 100%; background: var(--good); border-radius: 999px; transition: width .25s; }
+  .feedback { border-radius: 14px; padding: 14px; margin: 6px 0 4px; font-size: 15px; }
+  .feedback.ok { background: var(--good-bg); border: 2px solid var(--good); }
+  .feedback.no { background: var(--bad-bg); border: 2px solid var(--bad); }
+  .feedback b { display: block; margin-bottom: 4px; }
+  .canvas { display: grid; gap: 8px; }
+  .canvas .row { display: flex; gap: 10px; align-items: flex-start; }
+  .tag { flex: 0 0 62px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; border-radius: 8px; padding: 4px 0; text-align: center; color: #fff; }
+  .tag.job { background: var(--main); }
+  .tag.pain { background: var(--bad); }
+  .tag.gain { background: var(--good); }
+  .unit { display: flex; align-items: center; gap: 12px; }
+  .unit .icon { flex: 0 0 52px; height: 52px; border-radius: 50%; background: var(--bg); display: flex; align-items: center; justify-content: center; font-size: 26px; border: 2px solid var(--line); }
+  .unit .info { flex: 1; }
+  .unit .title { font-weight: 800; }
+  .unit.done .icon { background: var(--good-bg); border-color: var(--good); }
+  .foryou { display: inline-block; background: var(--gold); color: #1d1b2f; font-size: 11px; font-weight: 800; border-radius: 6px; padding: 1px 6px; margin-left: 6px; }
+  .big { font-size: 54px; text-align: center; margin: 8px 0; }
+  .center { text-align: center; }
+  .thumbs { display: flex; gap: 10px; }
+  .thumbs button { flex: 1; }
+  .thumbs .picked { background: var(--main); color: #fff; }
+  .fact { font-size: 13px; color: var(--muted); border-top: 2px solid var(--line); padding-top: 12px; margin-top: 18px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+/* PayDay Path – hackathon F4 "Money basics nobody taught us"
+   Single file, no build step, fake example data only, no keys. */
+
+var UNITS = [
+  {
+    id: "payslip",
+    icon: "💶",
+    title: "Your first payslip",
+    job: "I'm starting my first job",
+    pains: [
+      "I don't understand my payslip",
+      "I can't tell if a job offer is good",
+      "My money disappears before the month ends"
+    ],
+    gain: "Read any payslip in 2 minutes and know what really lands in your account.",
+    questions: [
+      {
+        q: "Your contract says €1,500 gross per month. What arrives in your bank account?",
+        options: ["Exactly €1,500", "Less than €1,500", "More than €1,500"],
+        answer: 1,
+        why: "Gross is before deductions. Income tax and social insurance are taken out first, so you receive less. What you receive is called net pay."
+      },
+      {
+        q: "Which of these is a normal deduction on a payslip?",
+        options: ["Your rent", "Income tax and social insurance", "Your phone bill"],
+        answer: 1,
+        why: "A payslip shows what the employer withholds for the state: income tax and social insurance contributions. Rent and bills are your own spending."
+      },
+      {
+        q: "Offer A: €1,400 net. Offer B: €1,600 gross. How do you compare them fairly?",
+        options: ["B is higher, take B", "Turn both into net pay first", "They can't be compared"],
+        answer: 1,
+        why: "Net and gross are different things. Convert both to net (or both to gross) before comparing. €1,600 gross can be less than €1,400 net."
+      },
+      {
+        q: "You keep €1,000 in an account paying 0% interest. Prices rise 5% in a year. After a year your money buys…",
+        options: ["The same as before", "About 5% less", "About 5% more"],
+        answer: 1,
+        why: "That is inflation. The number in your account is the same, but it buys less. Savings need to earn at least the inflation rate to keep their value."
+      },
+      {
+        q: "Net pay €1,200. Which plan is the safest start?",
+        options: ["Spend first, save what is left", "Move a fixed amount to savings on payday", "Save only in months with a bonus"],
+        answer: 1,
+        why: "Saving on payday, before you spend, works because the decision is made once. Saving 'what is left' usually means saving nothing."
+      }
+    ]
+  },
+  {
+    id: "flat",
+    icon: "🏠",
+    title: "Your first flat",
+    job: "I'm renting my first flat",
+    pains: [
+      "I don't know what to check in a rental contract",
+      "I'm afraid of losing my deposit",
+      "I don't know how much rent I can afford"
+    ],
+    gain: "Sign a rental contract knowing what you pay, what you risk and how to get your deposit back.",
+    questions: [
+      {
+        q: "What is a rental deposit?",
+        options: ["A fee you never get back", "Money the landlord holds as security and returns if all is fine", "The first month's rent"],
+        answer: 1,
+        why: "A deposit is security against damage or unpaid rent. If you leave the flat in good condition and owe nothing, it should come back to you."
+      },
+      {
+        q: "What should you do on the day you move in?",
+        options: ["Nothing, just unpack", "Take dated photos of every room and any damage", "Pay the next three months in cash"],
+        answer: 1,
+        why: "Dated photos are your proof of the flat's condition at the start. They are the easiest way to protect your deposit when you move out."
+      },
+      {
+        q: "Your net pay is €1,200. Rent plus utilities is €620. What share of your pay is that?",
+        options: ["About 30%", "About 40%", "About 52%"],
+        answer: 2,
+        why: "620 ÷ 1,200 ≈ 52%. A common guideline is to keep housing around a third of net pay. Above half leaves very little room for everything else."
+      },
+      {
+        q: "The contract has a '2 months notice period'. What does it mean?",
+        options: ["You must stay at least 2 months", "You must say 2 months ahead that you are leaving", "Rent is paid every 2 months"],
+        answer: 1,
+        why: "Notice period is how far in advance you (or the landlord) must announce the end of the rental. Leaving earlier can cost you the deposit."
+      },
+      {
+        q: "The landlord says: 'No contract needed, we trust each other.' What is the safer choice?",
+        options: ["Agree, it is simpler", "Ask for a written contract", "Pay a bigger deposit instead"],
+        answer: 1,
+        why: "A written contract sets the rent, deposit and notice period. Without it you have little protection if there is a dispute."
+      }
+    ]
+  },
+  {
+    id: "credit",
+    icon: "💳",
+    title: "Credit and 'buy now, pay later'",
+    job: "I want to buy things with BNPL or credit",
+    pains: [
+      "I don't know what 'buy now, pay later' really costs",
+      "I don't understand interest and APR",
+      "I'm afraid of getting into debt"
+    ],
+    gain: "See the real price of borrowing before you tap 'pay later'.",
+    questions: [
+      {
+        q: "'Pay in 3 parts, 0% interest.' Where is the catch most likely to be?",
+        options: ["There is never a catch", "Late fees if you miss a payment, and it is easy to overspend", "The shop pays you interest"],
+        answer: 1,
+        why: "BNPL is often free only if every payment is on time. Late fees add up, and splitting the price makes expensive things feel cheap."
+      },
+      {
+        q: "You borrow €1,000 at 20% yearly interest and repay everything after one year. How much do you pay back?",
+        options: ["€1,020", "€1,200", "€1,000"],
+        answer: 1,
+        why: "20% of €1,000 is €200. You pay back €1,200. The €200 is the price of borrowing."
+      },
+      {
+        q: "What does APR tell you?",
+        options: ["The yearly cost of borrowing, including fees", "How fast the loan is approved", "Your monthly payment"],
+        answer: 0,
+        why: "APR is the yearly cost of credit with interest and required fees included. It is the fairest single number for comparing two loans."
+      },
+      {
+        q: "You pay only the minimum amount on a credit card every month. What happens?",
+        options: ["The debt is gone quickly", "The debt lasts much longer and costs more", "The bank cancels the interest"],
+        answer: 1,
+        why: "The minimum payment mostly covers interest, so the debt itself shrinks very slowly and the total you pay grows."
+      },
+      {
+        q: "You save €1,000 at 5% per year and leave the interest in. How much do you have after 2 years?",
+        options: ["€1,100.00", "€1,102.50", "€1,050.00"],
+        answer: 1,
+        why: "Year 1: €1,050. Year 2: 5% of €1,050 is €52.50, so €1,102.50. Interest earning interest is called compounding. With debt it works against you."
+      }
+    ]
+  }
+];
+
+var STORE_KEY = "paydaypath_v1";
+var state = { profile: null, xp: 0, done: {}, streak: 0, lastDay: "", useful: {} };
+var view = "welcome";
+var draft = { unit: null };
+var lesson = null;
+
+function load() {
+  try {
+    var raw = window.localStorage.getItem(STORE_KEY);
+    if (raw) {
+      var saved = JSON.parse(raw);
+      if (saved && typeof saved === "object") {
+        state.profile = saved.profile || null;
+        state.xp = saved.xp || 0;
+        state.done = saved.done || {};
+        state.streak = saved.streak || 0;
+        state.lastDay = saved.lastDay || "";
+        state.useful = saved.useful || {};
+      }
+    }
+  } catch (e) { /* storage unavailable: app still works for this visit */ }
+}
+
+function save() {
+  try { window.localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+function unitById(id) {
+  for (var i = 0; i < UNITS.length; i++) { if (UNITS[i].id === id) return UNITS[i]; }
+  return null;
+}
+
+function dayString(d) {
+  return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+}
+
+function touchStreak() {
+  var now = new Date();
+  var today = dayString(now);
+  if (state.lastDay === today) return;
+  var y = new Date(now.getTime());
+  y.setDate(y.getDate() - 1);
+  state.streak = (state.lastDay === dayString(y)) ? state.streak + 1 : 1;
+  state.lastDay = today;
+}
+
+function orderedUnits() {
+  if (!state.profile) return UNITS.slice();
+  var first = [], rest = [];
+  for (var i = 0; i < UNITS.length; i++) {
+    if (UNITS[i].id === state.profile.unit) first.push(UNITS[i]); else rest.push(UNITS[i]);
+  }
+  return first.concat(rest);
+}
+
+function topbar() {
+  return '<div class="topbar"><div class="brand">PayDay Path</div>' +
+    '<div class="stats"><span class="pill">🔥 ' + state.streak + '</span>' +
+    '<span class="pill">⭐ ' + state.xp + ' XP</span></div></div>';
+}
+
+function canvasCard(unit, pain) {
+  return '<div class="card"><div class="step">Your money profile</div><div class="canvas">' +
+    '<div class="row"><span class="tag job">Job</span><span>' + unit.job + '</span></div>' +
+    '<div class="row"><span class="tag pain">Pain</span><span>' + pain + '</span></div>' +
+    '<div class="row"><span class="tag gain">Gain</span><span>' + unit.gain + '</span></div>' +
+    '</div></div>';
+}
+
+function viewWelcome() {
+  var h = '<h1>PayDay Path</h1>' +
+    '<p>Money basics for your first job and first flat. Five questions at a time, two minutes a day.</p>' +
+    '<div class="card"><div class="step">Step 1 of 2 · Your job to be done</div>' +
+    '<h2>What is coming up for you?</h2>';
+  for (var i = 0; i < UNITS.length; i++) {
+    h += '<button class="opt" data-act="pick-job" data-id="' + UNITS[i].id + '">' + UNITS[i].icon + ' ' + UNITS[i].job + '</button>';
+  }
+  h += '</div>';
+  return h;
+}
+
+function viewPain() {
+  var u = unitById(draft.unit);
+  var h = '<h1>PayDay Path</h1>' +
+    '<div class="card"><div class="step">Step 2 of 2 · Your pain</div>' +
+    '<h2>What worries you most?</h2>';
+  for (var i = 0; i < u.pains.length; i++) {
+    h += '<button class="opt" data-act="pick-pain" data-i="' + i + '">' + u.pains[i] + '</button>';
+  }
+  h += '<button class="link" data-act="back-welcome">← Back</button></div>';
+  return h;
+}
+
+function viewHome() {
+  var prof = state.profile;
+  var pu = unitById(prof.unit);
+  var h = topbar() + canvasCard(pu, prof.pain) + '<h2>Your path</h2>';
+  var list = orderedUnits();
+  for (var i = 0; i < list.length; i++) {
+    var u = list[i];
+    var best = state.done[u.id];
+    var isDone = typeof best === "number";
+    h += '<div class="card"><div class="unit' + (isDone ? ' done' : '') + '">' +
+      '<div class="icon">' + (isDone ? '✅' : u.icon) + '</div>' +
+      '<div class="info"><div class="title">' + u.title +
+      (u.id === prof.unit ? '<span class="foryou">FOR YOU</span>' : '') + '</div>' +
+      '<div class="muted">' + (isDone ? 'Best score: ' + best + ' of ' + u.questions.length : u.questions.length + ' questions · about 2 min') + '</div></div></div>' +
+      '<button class="btn' + (isDone ? ' ghost' : '') + '" data-act="start" data-id="' + u.id + '">' + (isDone ? 'Practise again' : 'Start') + '</button></div>';
+  }
+  h += '<div class="fact">Why this exists: only 18% of EU citizens have high financial literacy, and young people score lower (Eurobarometer, 2023). All examples in this app use made-up numbers.</div>' +
+    '<button class="link" data-act="change-profile">Change my profile</button> · ' +
+    '<button class="link" data-act="reset">Reset progress</button>';
+  return h;
+}
+
+function viewLesson() {
+  var u = unitById(lesson.unit);
+  var q = u.questions[lesson.index];
+  var pct = Math.round((lesson.index + (lesson.picked !== null ? 1 : 0)) / u.questions.length * 100);
+  var h = '<div class="topbar"><button class="link" data-act="quit">✕ Quit</button>' +
+    '<span class="pill">' + (lesson.index + 1) + ' / ' + u.questions.length + '</span></div>' +
+    '<div class="bar"><div style="width:' + pct + '%"></div></div>' +
+    '<h2>' + q.q + '</h2>';
+  for (var i = 0; i < q.options.length; i++) {
+    var cls = "opt";
+    if (lesson.picked !== null) {
+      if (i === q.answer) cls += " correct";
+      else if (i === lesson.picked) cls += " wrong";
+    }
+    h += '<button class="' + cls + '" data-act="answer" data-i="' + i + '"' + (lesson.picked !== null ? ' disabled' : '') + '>' + q.options[i] + '</button>';
+  }
+  if (lesson.picked !== null) {
+    var ok = lesson.picked === q.answer;
+    h += '<div class="feedback ' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? 'Correct! +10 XP' : 'Not quite.') + '</b>' + q.why + '</div>' +
+      '<button class="btn" data-act="next">' + (lesson.index + 1 < u.questions.length ? 'Continue' : 'Finish lesson') + '</button>';
+  }
+  return h;
+}
+
+function viewResult() {
+  var u = unitById(lesson.unit);
+  var vote = state.useful[u.id];
+  var h = topbar() +
+    '<div class="card center"><div class="big">' + (lesson.correct >= 4 ? '🏆' : '💪') + '</div>' +
+    '<h2>' + u.title + ' done</h2>' +
+    '<p>You got <b>' + lesson.correct + ' of ' + u.questions.length + '</b> right and earned <b>' + (lesson.correct * 10) + ' XP</b>.</p>' +
+    '<p class="muted">Streak: ' + state.streak + ' day' + (state.streak === 1 ? '' : 's') + '. Come back tomorrow to keep it.</p></div>' +
+    '<div class="card"><div class="step">Help us test this</div>' +
+    '<p>Did this lesson help with your real situation?</p>' +
+    '<div class="thumbs">' +
+    '<button class="btn ghost' + (vote === "yes" ? ' picked' : '') + '" data-act="useful" data-v="yes">👍 Yes</button>' +
+    '<button class="btn ghost' + (vote === "no" ? ' picked' : '') + '" data-act="useful" data-v="no">👎 Not really</button>' +
+    '</div>' + (vote ? '<p class="muted" style="margin-top:10px">Thanks. We use this to decide which lesson to improve next.</p>' : '') + '</div>' +
+    '<button class="btn" data-act="home">Back to my path</button>';
+  return h;
+}
+
+function render() {
+  var el = document.getElementById("app");
+  var html = "";
+  if (view === "welcome") html = viewWelcome();
+  else if (view === "pain") html = viewPain();
+  else if (view === "lesson") html = viewLesson();
+  else if (view === "result") html = viewResult();
+  else html = viewHome();
+  el.innerHTML = html;
+  window.scrollTo(0, 0);
+}
+
+document.getElementById("app").addEventListener("click", function (ev) {
+  var t = ev.target;
+  while (t && t !== this && !(t.getAttribute && t.getAttribute("data-act"))) { t = t.parentNode; }
+  if (!t || t === this) return;
+  var act = t.getAttribute("data-act");
+
+  if (act === "pick-job") {
+    draft.unit = t.getAttribute("data-id");
+    view = "pain";
+  } else if (act === "back-welcome") {
+    view = "welcome";
+  } else if (act === "pick-pain") {
+    var u = unitById(draft.unit);
+    state.profile = { unit: u.id, pain: u.pains[parseInt(t.getAttribute("data-i"), 10)] };
+    save();
+    view = "home";
+  } else if (act === "start") {
+    lesson = { unit: t.getAttribute("data-id"), index: 0, picked: null, correct: 0 };
+    view = "lesson";
+  } else if (act === "answer") {
+    if (lesson.picked !== null) return;
+    lesson.picked = parseInt(t.getAttribute("data-i"), 10);
+    var q = unitById(lesson.unit).questions[lesson.index];
+    if (lesson.picked === q.answer) { lesson.correct += 1; state.xp += 10; save(); }
+  } else if (act === "next") {
+    var total = unitById(lesson.unit).questions.length;
+    if (lesson.index + 1 < total) {
+      lesson.index += 1;
+      lesson.picked = null;
+    } else {
+      var prev = state.done[lesson.unit];
+      if (typeof prev !== "number" || lesson.correct > prev) state.done[lesson.unit] = lesson.correct;
+      touchStreak();
+      save();
+      view = "result";
+    }
+  } else if (act === "useful") {
+    state.useful[lesson.unit] = t.getAttribute("data-v");
+    save();
+  } else if (act === "quit" || act === "home") {
+    view = "home";
+  } else if (act === "change-profile") {
+    view = "welcome";
+  } else if (act === "reset") {
+    state = { profile: null, xp: 0, done: {}, streak: 0, lastDay: "", useful: {} };
+    save();
+    view = "welcome";
+  }
+  render();
+});
+
+load();
+view = state.profile ? "home" : "welcome";
+render();
+</script>
+</body>
+</html>
