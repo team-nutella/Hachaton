@@ -99,7 +99,10 @@
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
   .verdict { font-weight: 800; margin-bottom: 8px; }
   .tipline { display: flex; gap: 10px; align-items: center; font-size: 19px; font-weight: 800; line-height: 1.25; margin-bottom: 8px; }
-  .coin { flex: 0 0 40px; height: 40px; border-radius: 50%; background: #fff; border: 2px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 22px; }
+  .coin { flex: 0 0 46px; height: 46px; display: flex; align-items: center; justify-content: center; }
+  .billySvg { display: block; }
+  .big .billySvg { margin: 0 auto; }
+  .billyPic { flex: 0 0 76px; }
   details summary { cursor: pointer; font-weight: 700; color: var(--main); padding: 4px 0; }
   details p { margin: 6px 0 0; font-size: 15px; }
   .feedback { animation: pop .25s ease-out; }
@@ -107,7 +110,7 @@
   @keyframes pop { from { transform: scale(.94); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   .hero { display: flex; align-items: center; gap: 12px; margin: 10px 0 4px; }
   .hero h1 { margin: 0; }
-  .heroCoin { width: 56px; height: 56px; border-radius: 50%; background: var(--card); border: 2px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 30px; animation: bob 2.4s ease-in-out infinite; }
+  .heroCoin { width: 84px; height: 84px; animation: bob 2.4s ease-in-out infinite; }
   @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
   .goal { border-color: var(--gold); }
   .goal.met { border-color: var(--good); background: var(--good-bg); }
@@ -143,6 +146,12 @@
   .term { padding: 10px 0; border-bottom: 1px solid var(--line); }
   .term:last-child { border-bottom: 0; }
   .opt.current { border-color: var(--main); }
+  .btn.sm { width: auto; display: inline-block; padding: 8px 18px; font-size: 15px; margin-top: 10px; }
+  .planstep.done { background: var(--good-bg); border-color: var(--good); }
+  .planstep .icon { font-weight: 800; font-size: 20px; }
+  .seg { display: flex; gap: 6px; background: var(--line); border-radius: 12px; padding: 4px; margin-bottom: 14px; }
+  .seg button { flex: 1; border: 0; border-radius: 9px; padding: 9px 4px; font-size: 14px; font-weight: 700; background: transparent; color: var(--muted); }
+  .seg button.on { background: var(--card); color: var(--main); }
   .fact { font-size: 13px; color: var(--muted); border-top: 2px solid var(--line); padding-top: 12px; margin-top: 18px; }
 </style>
 </head>
@@ -561,7 +570,7 @@ var QUOTE = "";
 var QUOTE_WHO = "";
 
 var STORE_KEY = "paydaypath_v2";
-var state = { profile: null, xp: 0, done: {}, streak: 0, lastDay: "", useful: {}, badges: {} };
+var state = { profile: null, xp: 0, done: {}, streak: 0, lastDay: "", useful: {}, badges: {}, used: {} };
 var view = "welcome";
 var HEARTS = 3;
 
@@ -578,7 +587,8 @@ var BADGES = [
   { id: "topic", icon: "🎓", name: "Topic master", how: "Pass all 3 levels of one topic" },
   { id: "calc", icon: "🧮", name: "Number cruncher", how: "Try the payslip calculator" },
   { id: "xp200", icon: "⭐", name: "200 XP club", how: "Earn 200 XP" },
-  { id: "trap", icon: "🕵️", name: "Trap spotter", how: "Spot 9 of 11 in Smart or trap" },
+  { id: "trap", icon: "🕵️", name: "Trap spotter", how: "Spot 11 of 14 in Smart or trap" },
+  { id: "plan", icon: "🧭", name: "On plan", how: "Finish your personal 5-step plan" },
   { id: "all", icon: "👑", name: "Money ready", how: "Pass all 9 levels" }
 ];
 var draft = { unit: null };
@@ -598,6 +608,7 @@ function load() {
         state.lastDay = saved.lastDay || "";
         state.useful = saved.useful || {};
         state.badges = saved.badges || {};
+        state.used = saved.used || {};
         if (typeof saved.trapBest === "number") state.trapBest = saved.trapBest;
         if (saved.moneyType && TYPES[saved.moneyType]) state.moneyType = saved.moneyType;
         if (saved.daily && typeof saved.daily === "object") state.daily = saved.daily;
@@ -679,7 +690,8 @@ function badgeEarned(id) {
     return false;
   }
   if (id === "xp200") return state.xp >= 200;
-  if (id === "trap") return typeof state.trapBest === "number" && state.trapBest >= 9;
+  if (id === "trap") return typeof state.trapBest === "number" && state.trapBest >= TRAP_GOAL;
+  if (id === "plan") { var pp = planProgress(); return pp.total > 0 && pp.done === pp.total; }
   if (id === "all") return passedCount() === totalLevels();
   return false;
 }
@@ -726,7 +738,7 @@ function canvasCard(unit, pain) {
 
 function viewWelcome() {
   var editing = !!state.profile;
-  var h = '<div class="hero"><div class="heroCoin">🐷</div><h1>' + (editing ? 'Update your profile' : 'PayDay Path') + '</h1></div>' +
+  var h = '<div class="hero"><div class="heroCoin">' + billySvg("thrilled", 84) + '</div><h1>' + (editing ? 'Update your profile' : 'PayDay Path') + '</h1></div>' +
     (editing
       ? '<p>Life changes: a new job, a new flat, a new plan. Pick what fits you now. Your XP, levels and badges stay.</p>'
       : '<p>Money basics for your first job and first flat. Five questions at a time, two minutes a day.</p>') +
@@ -753,6 +765,41 @@ function viewPain() {
   return h;
 }
 
+/* Billy the piggy bank: original mascot drawn in code. Moods: thrilled, waiting, sleepy, sad. */
+function billySvg(mood, size) {
+  var ink = "#1d1b2f", body = "#f9b4cf", dark = "#f08db3", st = ' stroke="' + ink + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"';
+  var eyes, mouth, extra = "";
+  if (mood === "thrilled") {
+    eyes = '<path d="M38 56 q6 -9 12 0" fill="none"' + st + '/><path d="M70 56 q6 -9 12 0" fill="none"' + st + '/>';
+    mouth = '<path d="M49 84 q11 11 22 0 z" fill="#fff"' + st + '/>';
+    extra = '<circle cx="60" cy="15" r="10" fill="#f8c94a"' + st + '/><path d="M63.5 11.5 q-6 -2 -6.5 3.500 q0.500 5.500 6.500 3.500 M54.500 13.800 h5 M54.500 16.400 h5" fill="none" stroke="' + ink + '" stroke-width="2" stroke-linecap="round"/>' +
+      '<path d="M16 30 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2 z" fill="#f8c94a" stroke="' + ink + '" stroke-width="2" stroke-linejoin="round"/>' +
+      '<path d="M104 26 l1.500 3.500 l3.500 1.500 l-3.500 1.500 l-1.500 3.500 l-1.500 -3.500 l-3.500 -1.500 l3.500 -1.500 z" fill="#f8c94a" stroke="' + ink + '" stroke-width="2" stroke-linejoin="round"/>';
+  } else if (mood === "sleepy") {
+    eyes = '<path d="M38 56 q6 5 12 0" fill="none"' + st + '/><path d="M70 56 q6 5 12 0" fill="none"' + st + '/>';
+    mouth = '<ellipse cx="60" cy="86" rx="3.500" ry="4" fill="' + ink + '"/>';
+    extra = '<path d="M104 24 h9 l-9 10 h9" fill="none" stroke="' + ink + '" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/><path d="M110 8 h6 l-6 7 h6" fill="none" stroke="' + ink + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
+  } else if (mood === "sad") {
+    eyes = '<circle cx="44" cy="57" r="4" fill="' + ink + '"/><circle cx="76" cy="57" r="4" fill="' + ink + '"/>' +
+      '<path d="M36 49 l12 -4" fill="none"' + st + '/><path d="M84 49 l-12 -4" fill="none"' + st + '/>' +
+      '<path d="M82 62 q-5 8 0 11 q5 -3 0 -11 z" fill="#8ecbf5" stroke="' + ink + '" stroke-width="2" stroke-linejoin="round"/>';
+    mouth = '<path d="M51 89 q9 -8 18 0" fill="none"' + st + '/>';
+  } else {
+    eyes = '<circle cx="44" cy="56" r="4" fill="' + ink + '"/><circle cx="76" cy="56" r="4" fill="' + ink + '"/><circle cx="45.500" cy="54.500" r="1.300" fill="#fff"/><circle cx="77.500" cy="54.500" r="1.300" fill="#fff"/>';
+    mouth = '<path d="M51 85 q9 7 18 0" fill="none"' + st + '/>';
+  }
+  return '<svg class="billySvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="' + size + '" height="' + size + '" role="img" aria-label="Billy the piggy bank, ' + mood + '">' +
+    '<path d="M103 60 q12 -6 8 5 q-4 8 5 6" fill="none"' + st + '/>' +
+    '<rect x="34" y="90" width="16" height="20" rx="6" fill="' + dark + '"' + st + '/><rect x="70" y="90" width="16" height="20" rx="6" fill="' + dark + '"' + st + '/>' +
+    '<path d="M30 42 L22 20 L48 32 Z" fill="' + dark + '"' + st + '/><path d="M90 42 L98 20 L72 32 Z" fill="' + dark + '"' + st + '/>' +
+    '<ellipse cx="60" cy="64" rx="44" ry="36" fill="' + body + '"' + st + '/>' +
+    '<rect x="49" y="32" width="22" height="5" rx="2.500" fill="' + ink + '"/>' +
+    '<circle cx="31" cy="70" r="6" fill="#f58aa9" opacity=".55"/><circle cx="89" cy="70" r="6" fill="#f58aa9" opacity=".55"/>' +
+    eyes +
+    '<ellipse cx="60" cy="72" rx="13" ry="9" fill="' + dark + '"' + st + '/><circle cx="55" cy="72" r="2.200" fill="' + ink + '"/><circle cx="65" cy="72" r="2.200" fill="' + ink + '"/>' +
+    mouth + extra + '</svg>';
+}
+
 function billy() {
   var today = dayString(new Date());
   var y = new Date();
@@ -765,7 +812,7 @@ function billy() {
 
 function billyCard() {
   var b = billy();
-  return '<div class="card billy ' + b.mood + '"><div class="unit"><div class="icon big2">🐷<span class="face">' + b.face + '</span></div>' +
+  return '<div class="card billy ' + b.mood + '"><div class="unit"><div class="billyPic">' + billySvg(b.mood, 76) + '</div>' +
     '<div class="info"><div class="title">Billy feels ' + b.mood + '</div><div class="muted">' + b.text + '</div></div></div></div>';
 }
 
@@ -798,7 +845,7 @@ function tabbar(active) {
 function viewHome() {
   var prof = state.profile;
   var passed = passedCount(), total = totalLevels();
-  var h = topbar() + billyCard() + goalCard() +
+  var h = topbar() + billyCard() + goalCard() + planCard() +
     '<h2>Your path</h2>' +
     '<div class="muted">' + passed + ' of ' + total + ' levels passed</div>' +
     '<div class="bar"><div style="width:' + Math.round(passed / total * 100) + '%"></div></div>';
@@ -842,7 +889,7 @@ function viewPlay() {
   var mt = state.moneyType && TYPES[state.moneyType];
   return topbar() + '<h2>Play</h2>' +
     toolCard(d.picked === null ? "⚡" : "✅", "Daily challenge", d.picked === null ? "One question, one try, +20 XP. A new one every day." : (d.picked === dq.answer ? "Done for today. +20 XP earned." : "Done for today. Come back tomorrow for a new one."), "open-daily", d.picked === null ? "Take today's challenge" : "See today's answer") +
-    toolCard("🚩", "Smart or trap?", "Eleven real-life money offers. Decide fast: smart move or trap?", "open-trap", "Play",
+    toolCard("🚩", "Smart or trap?", "Fourteen real-life offers with real numbers. Smart move or trap?", "open-trap", "Play",
       typeof best === "number" ? '<p class="muted center" style="margin:10px 0 0">Best score: ' + best + ' of ' + TRAPS.length + '</p>' : '') +
     toolCard(mt ? mt.icon : "🪞", "What is your money type?", mt ? "You are " + mt.name + ". Five quick questions if you want to check again." : "Five everyday situations. Find out how you really deal with money.", "open-type", mt ? "Take the quiz again" : "Find my type");
 }
@@ -885,26 +932,30 @@ function viewMe() {
 
 /* ---------- Smart or trap? ---------- */
 var TRAPS = [
-  { t: "“Phone for €0 today!” Small print: 24 × €45 with a two-year contract.", smart: false, why: "24 × 45 = €1,080. “€0 today” hides the total. Always multiply the monthly payment by the months." },
-  { t: "A savings account paying 3% a year, no fees, money available any time.", smart: true, why: "Clear rate, no fees, no lock-in. A simple home for an emergency fund." },
-  { t: "“Guaranteed 20% profit every month, zero risk.”", smart: false, why: "High return with no risk does not exist. “Guaranteed” plus “no risk” is the classic sign of a scam." },
-  { t: "An automatic transfer of €50 to savings on every payday.", smart: true, why: "You decide once and it happens every month. Saving first beats saving what is left." },
-  { t: "Quick loan: €300 in 15 minutes. APR 180%.", smart: false, why: "APR is the yearly cost of the loan. 180% is extremely expensive. Speed is the bait." },
-  { t: "Comparing three offers before you sign a phone or internet plan.", smart: true, why: "Ten minutes of comparing can save you money every month for two years." },
-  { t: "Landlord: “Pay the deposit in cash today, we will do the contract later.”", smart: false, why: "Cash with no contract and no receipt leaves you with no proof. Contract first, then a bank transfer." },
-  { t: "Influencer: “This coin will 10× by Friday. Link in bio.”", smart: false, why: "Nobody knows next week's price, and the person posting often earns from your click. Hype is not evidence." },
-  { t: "A 15% student discount on something you already planned to buy.", smart: true, why: "A discount is a real saving only when you were going to buy the thing anyway. Here you were." },
-  { t: "“Only 2 left! Offer ends in 05:00.” You had not planned to buy it.", smart: false, why: "Countdowns and “only 2 left” are pressure tricks. If you did not want it before the timer, you do not need it now." },
-  { t: "Employer: “Part of your salary in an envelope, so you get more in hand.”", smart: false, why: "Envelope pay is illegal and builds no pension, sick pay or proof of income for a landlord or a bank. You lose more than you gain." }
+  { t: "A phone that costs €600 in the shop is offered “for €0 today”. Small print: €45 a month for 24 months, on top of your normal plan.", smart: false, why: "24 × €45 = €1,080 for a €600 phone. You pay €480 extra for not paying today. If the instalments added up to less than the shop price, it would be a fair deal, so always compare the total with the price." },
+  { t: "A savings account at a licensed bank: 3% a year, no fees, your money available any time.", smart: true, why: "A clear rate, no fees and no lock-in. On €1,000 that is about €30 a year for doing nothing. A simple home for a rainy-day fund." },
+  { t: "“Invest €500 with us: guaranteed 20% profit every month, zero risk.”", smart: false, why: "20% a month would turn €500 into about €4,450 in a year. Nobody can guarantee that. High return plus “no risk” is the classic sign of a scam." },
+  { t: "You set an automatic transfer: €50 goes to savings on every payday.", smart: true, why: "That is €600 a year without a single decision. Saving first beats saving what is left at the end of the month." },
+  { t: "Quick loan: €300 in your account in 15 minutes. You repay €390 after 30 days.", smart: false, why: "€90 for borrowing €300 for one month is 30% a month. Speed is the bait, and the price is hidden in how short the loan is." },
+  { t: "Before signing a 24-month internet plan you compare three providers: €25, €19 and €17 a month for the same speed.", smart: true, why: "€25 versus €17 is €8 a month, or €192 over the contract. Ten minutes of comparing, paid at a very good hourly rate." },
+  { t: "Landlord: “Pay the €500 deposit in cash today. We will sign the contract later.”", smart: false, why: "Cash with no contract and no receipt means no proof you ever paid. Contract first, then a bank transfer." },
+  { t: "You use a credit card for a €120 purchase and pay the full €120 when the bill comes.", smart: true, why: "Paid in full and on time, the card costs you €0 in interest. Interest starts only when part of the bill is left unpaid." },
+  { t: "Influencer: “This coin will 10× by Friday. Put in €200 now, link in bio.”", smart: false, why: "Nobody knows next week's price, and the person posting often earns from your click or from you buying. Hype is not evidence." },
+  { t: "A 15% student discount on a €40 backpack you already planned to buy this month.", smart: true, why: "You save €6 on something you were buying anyway. A discount is only a saving when the purchase was already in your plan." },
+  { t: "“Only 2 left! −50%, offer ends in 05:00.” A €70 gadget you had never heard of ten minutes ago.", smart: false, why: "Half price still means spending €35 you had not planned to spend. Countdowns and “only 2 left” are pressure tricks." },
+  { t: "Before renting a flat for €450 a month, you ask to see last winter's heating bills.", smart: true, why: "If heating was €150 a month in winter, the flat really costs €600. Asking first lets you compare flats by their true cost." },
+  { t: "Extended warranty for €60 headphones: “only €8 a month”.", smart: false, why: "€8 × 12 = €96 a year to protect something that costs €60. After eight months you have paid more than a new pair." },
+  { t: "Employer: “Contract for €1,153, and €300 more every month in an envelope, so you get more in hand.”", smart: false, why: "Envelope pay is illegal and builds no pension or sick pay, and a bank or landlord sees only the official €1,153. You lose more than you gain." }
 ];
+var TRAP_GOAL = 11;
 var trap = null;
 
 function viewTrap() {
   var n = TRAPS.length, h;
   if (trap.i >= n) {
-    var good = trap.correct >= 9;
+    var good = trap.correct >= TRAP_GOAL;
     h = topbar() + (good ? confetti() : '') +
-      '<div class="card center pop"><div class="big">' + (good ? '🕵️' : '👀') + '</div>' +
+      '<div class="card center pop"><div class="big">' + billySvg(good ? "thrilled" : "waiting", 110) + '</div>' +
       '<h2>' + trap.correct + ' of ' + n + ' spotted</h2>' +
       '<p class="muted">' + (good ? 'Hard to fool. Billy is proud.' : 'The traps get easier to see with practice.') + ' Best score: ' + state.trapBest + '.</p></div>';
     for (var bi = 0; bi < trap.newBadges.length; bi++) {
@@ -952,13 +1003,33 @@ function viewSave() {
 }
 
 /* ---------- Can I afford it? ---------- */
-var af = { net: 1000, fix: 650, price: 200 };
+var af = { net: 1000, fix: 650, price: 200, mode: "big", sprice: 3, times: 5 };
+
+function affordWork(amount, label) {
+  var hours = Math.round(amount / (af.net / 160) * 10) / 10;
+  return '<p class="muted" style="margin:10px 0 0">At a full-time job that is about ' + hours + ' hour' + (hours === 1 ? '' : 's') + ' of your work' + label + '.</p>';
+}
+
+function affordSmallHtml() {
+  if (!(af.net > 0) || !(af.sprice > 0) || !(af.times > 0)) return '<p class="muted">Fill in your pay, the price and how often you buy it.</p>';
+  var free = af.net - af.fix;
+  var month = af.sprice * af.times * 52 / 12, year = af.sprice * af.times * 52;
+  var rows = '<table class="rows" style="text-align:left"><tr><td>Per week</td><td>' + money(af.sprice * af.times) + '</td></tr>' +
+    '<tr><td>Per month</td><td>' + money(month) + '</td></tr><tr><td>Per year</td><td>' + money(year) + '</td></tr></table>';
+  var tail = '<p style="margin:10px 0 0">Buying it half as often keeps <b>' + money(year / 2) + '</b> a year in your pocket.</p>' + affordWork(month, ' every month');
+  if (free <= 0) return '<div class="big">🔴</div><h2>No room for it now</h2><p>Your fixed costs already take all of your pay.</p>' + rows + tail;
+  var pct = Math.round(month / free * 100);
+  var line = '<p>It takes ' + pct + '% of the ' + money(free) + ' you have left after fixed costs each month.</p>';
+  if (pct <= 10) return '<div class="big">🟢</div><h2>A small treat. Enjoy it</h2>' + line + rows + tail;
+  if (pct <= 25) return '<div class="big">🟡</div><h2>It adds up</h2>' + line + rows + tail;
+  return '<div class="big">🔴</div><h2>A big bite for a small thing</h2>' + line + rows + tail;
+}
 
 function affordOutHtml() {
+  if (af.mode === "small") return affordSmallHtml();
   if (!(af.net > 0) || !(af.price > 0)) return '<p class="muted">Fill in your pay and the price to get a verdict.</p>';
   var free = af.net - af.fix;
-  var hours = Math.round(af.price / (af.net / 160));
-  var work = '<p class="muted" style="margin:10px 0 0">At a full-time job that is about ' + hours + ' hour' + (hours === 1 ? '' : 's') + ' of your work.</p>';
+  var work = affordWork(af.price, '');
   if (free <= 0) return '<div class="big">🔴</div><h2>Not right now</h2><p>Your fixed costs already take all of your pay, so this would come from savings or debt.</p>' + work;
   var share = af.price / free, pct = Math.round(share * 100);
   if (share <= 0.3) return '<div class="big">🟢</div><h2>Yes, comfortably</h2><p>It takes ' + pct + '% of the ' + money(free) + ' you have left after fixed costs this month.</p>' + work;
@@ -968,13 +1039,27 @@ function affordOutHtml() {
 }
 
 function viewAfford() {
-  return backBar("tools", "Back to tools") + '<h2>Can I afford it?</h2>' +
+  var small = af.mode === "small";
+  var h = backBar("tools", "Back to tools") + '<h2>Can I afford it?</h2>' +
+    '<div class="seg"><button class="' + (small ? '' : 'on') + '" data-act="af-mode" data-v="big">One big purchase</button>' +
+    '<button class="' + (small ? 'on' : '') + '" data-act="af-mode" data-v="small">Small regular expense</button></div>' +
     '<div class="card">' +
     '<label class="step" for="af-net">My net pay per month, €</label><input class="field sm" id="af-net" type="number" inputmode="decimal" min="0" value="' + af.net + '">' +
-    '<label class="step" for="af-fix">My fixed costs per month (rent, bills, transport), €</label><input class="field sm" id="af-fix" type="number" inputmode="decimal" min="0" value="' + af.fix + '">' +
-    '<label class="step" for="af-price">Price of the thing I want, €</label><input class="field sm" id="af-price" type="number" inputmode="decimal" min="0" value="' + af.price + '">' +
-    '</div><div class="card center" id="affordOut">' + affordOutHtml() + '</div>' +
-    '<div class="fact">A rule of thumb, not financial advice: up to 30% of your free money is comfortable, up to 100% is possible, above that it is better to save first.</div>';
+    '<label class="step" for="af-fix">My fixed costs per month (rent, bills, transport), €</label><input class="field sm" id="af-fix" type="number" inputmode="decimal" min="0" value="' + af.fix + '">';
+  if (small) {
+    h += '<div class="step">Pick an example or type your own</div><div class="presets" style="margin:0 0 14px">' +
+      '<button data-act="af-preset" data-p="3" data-n="5">☕ Coffee<br><span class="muted">€3 × 5 a week</span></button>' +
+      '<button data-act="af-preset" data-p="9" data-n="3">🥗 Lunch out<br><span class="muted">€9 × 3 a week</span></button>' +
+      '<button data-act="af-preset" data-p="7" data-n="2">🚕 Taxi ride<br><span class="muted">€7 × 2 a week</span></button></div>' +
+      '<label class="step" for="af-sprice">Price each time, €</label><input class="field sm" id="af-sprice" type="number" inputmode="decimal" min="0" step="0.5" value="' + af.sprice + '">' +
+      '<label class="step" for="af-times">Times per week</label><input class="field sm" id="af-times" type="number" inputmode="numeric" min="0" step="1" value="' + af.times + '">';
+  } else {
+    h += '<label class="step" for="af-price">Price of the thing I want, €</label><input class="field sm" id="af-price" type="number" inputmode="decimal" min="0" value="' + af.price + '">';
+  }
+  return h + '</div><div class="card center" id="affordOut">' + affordOutHtml() + '</div>' +
+    '<div class="fact">' + (small
+      ? 'A rule of thumb, not financial advice: small treats up to 10% of your free money are easy to carry, above 25% they crowd out bigger goals.'
+      : 'A rule of thumb, not financial advice: up to 30% of your free money is comfortable, up to 100% is possible, above that it is better to save first.') + '</div>';
 }
 
 /* ---------- Rainy-day fund ---------- */
@@ -1038,8 +1123,8 @@ function typeCardHtml(code) {
     '<div class="canvas" style="text-align:left">' +
     '<div class="row"><span class="tag gain">Strong</span><span>' + t.good + '</span></div>' +
     '<div class="row"><span class="tag pain">Watch</span><span>' + t.watch + '</span></div>' +
-    '<div class="row"><span class="tag job">Next</span><span>' + t.tip + '</span></div></div></div>' +
-    '<button class="btn" data-act="' + t.act + '">' + t.label + '</button>';
+    '<div class="row"><span class="tag job">Goal</span><span>' + PLANS[code].goal + '</span></div></div></div>' +
+    '<button class="btn" data-act="open-plan">See my 5-step plan</button>';
 }
 
 function viewType() {
@@ -1056,6 +1141,99 @@ function viewType() {
     h += '<button class="opt" data-act="type-pick" data-v="' + q.o[i][1] + '">' + q.o[i][0] + '</button>';
   }
   return h;
+}
+
+/* ---------- Personal plan: five steps chosen by money type ---------- */
+var PLANS = {
+  S: { goal: "Make your savings work instead of just sitting there.", steps: [
+    { k: "tool", id: "save", t: "See what interest adds to your monthly saving" },
+    { k: "level", u: "payslip", l: 0, t: "Learn what inflation does to money kept at 0%" },
+    { k: "tool", id: "rainy", t: "Set a rainy-day target, so the rest can be spent without guilt" },
+    { k: "trap", t: "Learn to tell a safe offer from a scam" },
+    { k: "level", u: "payslip", l: 2, t: "Master budgets and real interest" } ] },
+  E: { goal: "Enjoy your money now without paying for it later.", steps: [
+    { k: "tool", id: "afford", t: "Check your next purchase before you buy it" },
+    { k: "level", u: "credit", l: 0, t: "Learn what “pay later” really costs" },
+    { k: "trap", t: "Spot the tricks built for impulse buyers" },
+    { k: "tool", id: "rainy", t: "Start a small safety cushion" },
+    { k: "level", u: "credit", l: 1, t: "Understand the full cost of borrowing" } ] },
+  P: { goal: "Give your plan a safety net.", steps: [
+    { k: "tool", id: "calc", t: "Get your exact net pay to plan with" },
+    { k: "level", u: "payslip", l: 0, t: "Lock in the payslip basics" },
+    { k: "tool", id: "rainy", t: "Add the buffer every plan needs" },
+    { k: "level", u: "flat", l: 0, t: "Plan your biggest cost: housing" },
+    { k: "level", u: "payslip", l: 2, t: "Master budgets and savings" } ] },
+  A: { goal: "Five small looks at your money. That is all it takes to start.", steps: [
+    { k: "tool", id: "calc", t: "Find one number: what really lands in your account" },
+    { k: "level", u: "payslip", l: 0, t: "Spend two minutes on payslip basics" },
+    { k: "tool", id: "gloss", t: "Look up one money word that always confused you" },
+    { k: "daily", t: "Answer today's one-question challenge" },
+    { k: "tool", id: "afford", t: "Check one thing you want to buy" } ] }
+};
+var TOOL_ACT = { calc: "open-calc", save: "open-save", afford: "open-afford", rainy: "open-rainy", gloss: "open-gloss" };
+var TOOL_NAME = { calc: "Payslip calculator", save: "Savings slider", afford: "Can I afford it?", rainy: "Rainy-day fund", gloss: "Dictionary" };
+
+function stepDone(st) {
+  if (st.k === "tool") return !!state.used[st.id];
+  if (st.k === "level") return levelPassed(st.u, st.l);
+  if (st.k === "trap") return typeof state.trapBest === "number";
+  if (st.k === "daily") return !!state.used.daily;
+  return false;
+}
+
+function stepWhere(st) {
+  if (st.k === "tool") return "Tools · " + TOOL_NAME[st.id];
+  if (st.k === "level") return unitById(st.u).title + " · level " + (st.l + 1);
+  if (st.k === "trap") return "Play · Smart or trap?";
+  return "Play · Daily challenge";
+}
+
+function stepButton(st) {
+  if (st.k === "tool") return '<button class="btn sm" data-act="' + TOOL_ACT[st.id] + '">Go</button>';
+  if (st.k === "trap") return '<button class="btn sm" data-act="open-trap">Go</button>';
+  if (st.k === "daily") return '<button class="btn sm" data-act="open-daily">Go</button>';
+  var next = 0;
+  while (next < st.l && levelPassed(st.u, next)) next++;
+  return '<button class="btn sm" data-act="start" data-id="' + st.u + '" data-l="' + next + '">' + (next < st.l ? 'Go · level ' + (next + 1) + ' first' : 'Go') + '</button>';
+}
+
+function planProgress() {
+  var plan = PLANS[state.moneyType], done = 0;
+  if (!plan) return { done: 0, total: 0 };
+  for (var i = 0; i < plan.steps.length; i++) { if (stepDone(plan.steps[i])) done++; }
+  return { done: done, total: plan.steps.length };
+}
+
+function planCard() {
+  if (!state.moneyType || !PLANS[state.moneyType]) {
+    return toolCard("🧭", "Get your personal plan", "Five quick questions show your money type, and we build a five-step plan for it.", "open-type", "Find my type");
+  }
+  var pr = planProgress(), t = TYPES[state.moneyType];
+  return '<div class="card"><div class="unit"><div class="icon">' + t.icon + '</div>' +
+    '<div class="info"><div class="title">Your plan · ' + t.name + '</div>' +
+    '<div class="muted">' + (pr.done === pr.total ? 'All ' + pr.total + ' steps done. Well played.' : pr.done + ' of ' + pr.total + ' steps done') + '</div></div></div>' +
+    '<div class="bar" style="margin:12px 0 4px"><div style="width:' + Math.round(pr.done / pr.total * 100) + '%"></div></div>' +
+    '<button class="btn ghost" data-act="open-plan">Open my plan</button></div>';
+}
+
+function viewPlan() {
+  var code = state.moneyType, t = TYPES[code], plan = PLANS[code], pr = planProgress();
+  var h = backBar("home", "Back to Learn") +
+    '<div class="step">Personal plan for ' + t.name + ' ' + t.icon + '</div><h2>' + plan.goal + '</h2>' +
+    '<div class="muted">' + pr.done + ' of ' + pr.total + ' steps done</div>' +
+    '<div class="bar"><div style="width:' + Math.round(pr.done / pr.total * 100) + '%"></div></div>';
+  if (pr.done === pr.total) {
+    h += '<div class="feedback ok"><b>Plan complete.</b> You earned the “On plan” badge. Retake the quiz any time: when your habits change, your plan changes too.</div>';
+  }
+  var firstOpen = true;
+  for (var i = 0; i < plan.steps.length; i++) {
+    var st = plan.steps[i], done = stepDone(st);
+    h += '<div class="card planstep' + (done ? ' done' : '') + '"><div class="unit"><div class="icon">' + (done ? '✅' : (i + 1)) + '</div>' +
+      '<div class="info"><div class="title">' + st.t + '</div><div class="muted">' + stepWhere(st) + '</div></div></div>' +
+      (done ? '' : stepButton(st)) + (!done && firstOpen ? '<div class="muted center" style="margin-top:8px">Start here</div>' : '') + '</div>';
+    if (!done) firstOpen = false;
+  }
+  return h + '<button class="link" data-act="open-type">Retake the money type quiz</button>';
 }
 
 /* ---------- Daily challenge: one question a day ---------- */
@@ -1096,7 +1274,7 @@ function viewDaily() {
   if (d.picked !== null) {
     var ok = d.picked === q.answer;
     h += '<div class="feedback ' + (ok ? 'ok' : 'no') + '"><div class="verdict">' + (ok ? 'Nailed it! +20 XP' : 'Not today. Here is the trick:') + '</div>' +
-      (q.tip ? '<div class="tipline"><span class="coin">🐷</span><span>' + q.tip + '</span></div>' : '') +
+      (q.tip ? '<div class="tipline"><span class="coin">' + billySvg(ok ? "thrilled" : "waiting", 46) + '</span><span>' + q.tip + '</span></div>' : '') +
       '<details><summary>Why?</summary><p>' + q.why + '</p></details></div>' +
       '<p class="muted center">A new challenge unlocks tomorrow.</p>';
   }
@@ -1179,7 +1357,7 @@ function viewLesson() {
     var ok = isCorrect(q, lesson.picked);
     h += '<div class="feedback ' + (ok ? 'ok' : 'no') + '">' +
       '<div class="verdict">' + (ok ? CHEERS[lesson.index % CHEERS.length] + ' +10 XP' : (q.type === "num" ? 'Not quite. The answer is ' + showValue(q, q.value) + '.' : 'Not quite. Here is the trick:')) + '</div>' +
-      (q.tip ? '<div class="tipline"><span class="coin">🐷</span><span>' + q.tip + '</span></div>' : '') +
+      (q.tip ? '<div class="tipline"><span class="coin">' + billySvg(ok ? "thrilled" : "waiting", 46) + '</span><span>' + q.tip + '</span></div>' : '') +
       '<details><summary>Why?</summary><p>' + q.why + '</p></details></div>' +
       '<button class="btn" data-act="next">' + (lesson.hearts <= 0 ? 'Out of hearts · see result' : (lesson.index + 1 < qs.length ? 'Continue' : 'Finish level')) + '</button>';
   }
@@ -1202,7 +1380,7 @@ function viewResult() {
   var ok = lesson.correct >= PASS_MARK;
   var hasNext = lesson.level + 1 < u.levels.length;
   var h = topbar() + (ok ? confetti() : '') +
-    '<div class="card center pop"><div class="big">' + (ok ? '🏆' : '💪') + '</div>' +
+    '<div class="card center pop"><div class="big">' + billySvg(ok ? "thrilled" : "sad", 110) + '</div>' +
     '<h2>' + (ok ? 'Level ' + (lesson.level + 1) + ' passed' : 'Almost there') + '</h2>' +
     '<p class="muted">' + u.title + ' · ' + lv.name + '</p>' +
     '<p>You got <b>' + lesson.correct + ' of ' + lv.questions.length + '</b> right and earned <b>' + (lesson.correct * 10) + ' XP</b>.</p>' +
@@ -1304,7 +1482,9 @@ function render() {
   else if (view === "rainy") html = viewRainy();
   else if (view === "type") html = viewType();
   else if (view === "daily") html = viewDaily();
+  else if (view === "plan") html = viewPlan();
   else html = viewHome();
+  if (state.moneyType && !state.badges.plan && badgeEarned("plan")) { state.badges.plan = true; save(); }
   if (view === "home" || view === "play" || view === "tools" || view === "me") html += tabbar(view);
   profileUpdated = false;
   el.innerHTML = html;
@@ -1316,6 +1496,8 @@ document.getElementById("app").addEventListener("click", function (ev) {
   while (t && t !== this && !(t.getAttribute && t.getAttribute("data-act"))) { t = t.parentNode; }
   if (!t || t === this) return;
   var act = t.getAttribute("data-act");
+  var usedKey = { "open-calc": "calc", "open-save": "save", "open-afford": "afford", "open-rainy": "rainy", "open-gloss": "gloss" }[act];
+  if (usedKey && !state.used[usedKey]) { state.used[usedKey] = true; save(); }
 
   if (act === "pick-job") {
     draft.unit = t.getAttribute("data-id");
@@ -1390,6 +1572,14 @@ document.getElementById("app").addEventListener("click", function (ev) {
     view = "save";
   } else if (act === "open-afford") {
     view = "afford";
+  } else if (act === "af-mode") {
+    af.mode = t.getAttribute("data-v") === "small" ? "small" : "big";
+  } else if (act === "af-preset") {
+    af.sprice = parseFloat(t.getAttribute("data-p")) || 0;
+    af.times = parseFloat(t.getAttribute("data-n")) || 0;
+  } else if (act === "open-plan") {
+    if (!state.moneyType) return;
+    view = "plan";
   } else if (act === "open-rainy") {
     view = "rainy";
   } else if (act === "open-type") {
@@ -1407,6 +1597,7 @@ document.getElementById("app").addEventListener("click", function (ev) {
     var dd = dailyState();
     if (dd.picked !== null) return;
     dd.picked = parseInt(t.getAttribute("data-i"), 10);
+    state.used.daily = true;
     if (dd.picked === dailyQuestion().answer) state.xp += 20;
     save();
   } else if (act === "open-gloss") {
@@ -1421,7 +1612,7 @@ document.getElementById("app").addEventListener("click", function (ev) {
   } else if (act === "change-profile") {
     view = "welcome";
   } else if (act === "reset") {
-    state = { profile: null, xp: 0, done: {}, streak: 0, lastDay: "", useful: {}, badges: {} };
+    state = { profile: null, xp: 0, done: {}, streak: 0, lastDay: "", useful: {}, badges: {}, used: {} };
     save();
     view = "welcome";
   }
