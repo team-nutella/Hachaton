@@ -142,6 +142,7 @@
   .bigNum { font-size: 40px; font-weight: 800; color: var(--good); margin: 4px 0 10px; }
   .term { padding: 10px 0; border-bottom: 1px solid var(--line); }
   .term:last-child { border-bottom: 0; }
+  .opt.current { border-color: var(--main); }
   .fact { font-size: 13px; color: var(--muted); border-top: 2px solid var(--line); padding-top: 12px; margin-top: 18px; }
 </style>
 </head>
@@ -581,6 +582,7 @@ var BADGES = [
   { id: "all", icon: "👑", name: "Money ready", how: "Pass all 9 levels" }
 ];
 var draft = { unit: null };
+var profileUpdated = false;
 var lesson = null;
 
 function load() {
@@ -719,19 +721,22 @@ function canvasCard(unit, pain) {
     '<div class="row"><span class="tag job">Job</span><span>' + unit.job + '</span></div>' +
     '<div class="row"><span class="tag pain">Pain</span><span>' + pain + '</span></div>' +
     '<div class="row"><span class="tag gain">Gain</span><span>' + unit.gain + '</span></div>' +
-    '</div></div>';
+    '</div><button class="btn ghost" data-act="change-profile">Change my money profile</button></div>';
 }
 
 function viewWelcome() {
-  var h = '<div class="hero"><div class="heroCoin">🐷</div><h1>PayDay Path</h1></div>' +
-    '<p>Money basics for your first job and first flat. Five questions at a time, two minutes a day.</p>' +
+  var editing = !!state.profile;
+  var h = '<div class="hero"><div class="heroCoin">🐷</div><h1>' + (editing ? 'Update your profile' : 'PayDay Path') + '</h1></div>' +
+    (editing
+      ? '<p>Life changes: a new job, a new flat, a new plan. Pick what fits you now. Your XP, levels and badges stay.</p>'
+      : '<p>Money basics for your first job and first flat. Five questions at a time, two minutes a day.</p>') +
     (QUOTE ? '<div class="card quote"><p>“' + QUOTE + '”</p><div class="muted">' + QUOTE_WHO + '</div></div>' : '') +
     '<div class="card"><div class="step">Step 1 of 2 · Your job to be done</div>' +
     '<h2>What is coming up for you?</h2>';
   for (var i = 0; i < UNITS.length; i++) {
-    h += '<button class="opt" data-act="pick-job" data-id="' + UNITS[i].id + '">' + UNITS[i].icon + ' ' + UNITS[i].job + '</button>';
+    h += '<button class="opt' + (editing && state.profile.unit === UNITS[i].id ? ' current' : '') + '" data-act="pick-job" data-id="' + UNITS[i].id + '">' + UNITS[i].icon + ' ' + UNITS[i].job + (editing && state.profile.unit === UNITS[i].id ? ' <span class="foryou">NOW</span>' : '') + '</button>';
   }
-  h += '</div>' +
+  h += (editing ? '<button class="link" data-act="tab" data-v="me">← Keep my current profile</button>' : '') + '</div>' +
     '<div class="fact">Only 18% of EU citizens have high financial literacy, and young people score lower (Eurobarometer, 2023). 48% of Gen Z investors learn about money mainly from social media (FINRA Foundation and CFA Institute, 2023).</div>';
   return h;
 }
@@ -854,7 +859,9 @@ function viewMe() {
   var prof = state.profile;
   var pu = unitById(prof.unit);
   var r = rankInfo();
-  var h = topbar() + '<h2>Me</h2>' + canvasCard(pu, prof.pain) +
+  var h = topbar() + '<h2>Me</h2>' +
+    (profileUpdated ? '<div class="feedback ok" style="margin-bottom:14px"><b>Profile updated.</b> Your path now starts with “' + pu.title + '”.</div>' : '') +
+    canvasCard(pu, prof.pain) +
     '<div class="card"><div class="unit"><div class="icon">🏅</div>' +
     '<div class="info"><div class="title">Rank: ' + r.name + '</div>' +
     '<div class="muted">' + (r.next ? (r.next.xp - state.xp) + ' XP to ' + r.next.name : 'Top rank reached') + '</div></div></div></div>';
@@ -872,7 +879,6 @@ function viewMe() {
   h += '<h2>Dictionary</h2>' +
     toolCard("📖", "Money jargon dictionary", GLOSS.length + ' words from payslips, rental contracts and loan offers, in plain language.', "open-gloss", "Open dictionary");
   h += '<div class="fact">Why this exists: only 18% of EU citizens have high financial literacy, and young people score lower (Eurobarometer, 2023). All examples in this app use made-up numbers.</div>' +
-    '<button class="link" data-act="change-profile">Change my profile</button> · ' +
     '<button class="link" data-act="reset">Reset progress</button>';
   return h;
 }
@@ -1300,6 +1306,7 @@ function render() {
   else if (view === "daily") html = viewDaily();
   else html = viewHome();
   if (view === "home" || view === "play" || view === "tools" || view === "me") html += tabbar(view);
+  profileUpdated = false;
   el.innerHTML = html;
   window.scrollTo(0, 0);
 }
@@ -1317,9 +1324,11 @@ document.getElementById("app").addEventListener("click", function (ev) {
     view = "welcome";
   } else if (act === "pick-pain") {
     var u = unitById(draft.unit);
+    var wasEditing = !!state.profile;
     state.profile = { unit: u.id, pain: u.pains[parseInt(t.getAttribute("data-i"), 10)] };
     save();
-    view = "home";
+    view = wasEditing ? "me" : "home";
+    profileUpdated = wasEditing;
   } else if (act === "start") {
     var sid = t.getAttribute("data-id");
     var sl = parseInt(t.getAttribute("data-l"), 10) || 0;
