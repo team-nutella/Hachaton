@@ -155,6 +155,16 @@
   .rules { margin: 6px 0 0; padding-left: 22px; }
   .rules li { padding: 8px 0; border-bottom: 1px solid var(--line); }
   .rules li:last-child { border-bottom: 0; }
+  .seg.three button { font-size: 12.5px; line-height: 1.2; padding: 8px 2px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .grid2 .step { font-size: 11px; min-height: 30px; display: flex; align-items: flex-end; }
+  .split3 { margin: 10px 0 14px; }
+  .s3head { display: flex; align-items: baseline; gap: 6px; text-align: left; }
+  .s3num { margin-left: auto; font-weight: 800; white-space: nowrap; }
+  .split3 .bar { position: relative; margin: 6px 0 4px; overflow: visible; }
+  .split3 .bar > div { border-radius: 999px; }
+  .split3 .bar.over > div { background: linear-gradient(90deg, #e79a8f, #c8483f); }
+  .split3 .bar i { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); border-radius: 2px; }
   .fact { font-size: 13px; color: var(--muted); border-top: 2px solid var(--line); padding-top: 12px; margin-top: 18px; }
 
   /* ===== Theme: cream, ink and forest green ===== */
@@ -1096,7 +1106,8 @@ function viewTools() {
     toolCard("🧮", "Payslip calculator", "Type a salary “on paper” and see what you get “in hand” in Lithuania.", "open-calc", "Open calculator") +
     toolCard("🎚️", "Savings slider", "Slide to see what a small monthly amount turns into.", "open-save", "Open slider") +
     toolCard("🛍️", "Can I afford it?", "Check a purchase against your real free money before you buy.", "open-afford", "Check a purchase") +
-    toolCard("☔", "Rainy-day fund", "Work out your safety cushion and when you will have it.", "open-rainy", "Plan my fund");
+    toolCard("☔", "Rainy-day fund", "Work out your safety cushion and when you will have it.", "open-rainy", "Plan my fund") +
+    toolCard("📊", "Spending check", "Type last month’s spending by category. See if you live below your means and what to change.", "open-budget", "Check my spending");
 }
 
 function viewMe() {
@@ -1223,7 +1234,28 @@ function viewSave() {
 }
 
 /* ---------- Can I afford it? ---------- */
-var af = { net: 1000, fix: 650, save: 50, price: 200, mode: "big", sprice: 3, times: 5 };
+var af = { net: 1000, fix: 650, save: 50, price: 200, mode: "big", sprice: 3, times: 5, nprice: 15, spent: 120 };
+
+function daysLeftInMonth() {
+  var d = new Date();
+  return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate() + 1;
+}
+
+function affordNowHtml() {
+  if (!(af.net > 0) || !(af.nprice > 0)) return '<p class="muted">Fill in your pay and the price to get a verdict.</p>';
+  var budget = affordFree(), spent = Math.max(0, af.spent || 0);
+  var left = budget - spent, after = left - af.nprice, days = daysLeftInMonth();
+  var rows = '<table class="rows" style="text-align:left">' +
+    '<tr><td>Fun money this month<div class="muted">Pay − fixed costs − saving</div></td><td>' + money(Math.max(budget, 0)) + '</td></tr>' +
+    '<tr><td>Already spent on fun</td><td>− ' + money(spent) + '</td></tr>' +
+    '<tr><td>Left right now</td><td>' + money(left) + '</td></tr>' +
+    '<tr class="total"><td>Left after this purchase</td><td>' + money(after) + '</td></tr></table>';
+  if (budget <= 0) return '<div class="big">🔴</div><h2>No fun money this month</h2><p>Your fixed costs' + (af.save > 0 ? ' and savings goal' : '') + ' already take all of your pay.</p>' + rows;
+  if (after < 0) return '<div class="big">🔴</div><h2>Not now</h2><p>You have ' + money(Math.max(left, 0)) + ' of fun money left and this costs ' + money(af.nprice) + '. Buying it means dipping into savings or rent money.</p>' + rows;
+  var perDay = '<p class="muted" style="margin:10px 0 0">That leaves about ' + money(after / days) + ' a day for the ' + days + ' day' + (days === 1 ? '' : 's') + ' left this month.</p>';
+  if (af.nprice <= left * 0.25) return '<div class="big">🟢</div><h2>Yes, go for it</h2><p>It is a small part of the ' + money(left) + ' fun money you still have.</p>' + rows + perDay;
+  return '<div class="big">🟡</div><h2>Yes, but it is a big slice</h2><p>It takes ' + Math.round(af.nprice / left * 100) + '% of the ' + money(left) + ' fun money you still have.</p>' + rows + perDay;
+}
 
 /* Free money this month: pay minus fixed costs minus what the user wants to save. */
 function affordFree() { return af.net - af.fix - Math.max(0, af.save || 0); }
@@ -1254,6 +1286,7 @@ function affordSmallHtml() {
 
 function affordOutHtml() {
   if (af.mode === "small") return affordSmallHtml();
+  if (af.mode === "now") return affordNowHtml();
   if (!(af.net > 0) || !(af.price > 0)) return '<p class="muted">Fill in your pay and the price to get a verdict.</p>';
   var free = affordFree(), beforeSaving = af.net - af.fix;
   var work = affordWork(af.price, '');
@@ -1272,28 +1305,97 @@ function affordOutHtml() {
 }
 
 function viewAfford() {
-  var small = af.mode === "small";
+  var m = af.mode;
+  var seg = function (v, label) { return '<button class="' + (m === v ? 'on' : '') + '" data-act="af-mode" data-v="' + v + '">' + label + '</button>'; };
   var h = backBar("tools", "Back to tools") + '<h2>Can I afford it?</h2>' +
-    '<div class="seg"><button class="' + (small ? '' : 'on') + '" data-act="af-mode" data-v="big">One big purchase</button>' +
-    '<button class="' + (small ? 'on' : '') + '" data-act="af-mode" data-v="small">Small regular expense</button></div>' +
+    '<div class="seg three">' + seg("big", "One big purchase") + seg("small", "Small regular expense") + seg("now", "Small purchase now") + '</div>' +
     '<div class="card">' +
     '<label class="step" for="af-net">My net pay per month, €</label><input class="field sm" id="af-net" type="number" inputmode="decimal" min="0" value="' + af.net + '">' +
     '<label class="step" for="af-fix">My fixed costs per month (rent, bills, transport), €</label><input class="field sm" id="af-fix" type="number" inputmode="decimal" min="0" value="' + af.fix + '">' +
     '<label class="step" for="af-save">How much I want to save this month, €</label><input class="field sm" id="af-save" type="number" inputmode="decimal" min="0" value="' + af.save + '">';
-  if (small) {
+  var note;
+  if (m === "small") {
     h += '<div class="step">Pick an example or type your own</div><div class="presets" style="margin:0 0 14px">' +
       '<button data-act="af-preset" data-p="3" data-n="5">☕ Coffee<br><span class="muted">€3 × 5 a week</span></button>' +
       '<button data-act="af-preset" data-p="9" data-n="3">🥗 Lunch out<br><span class="muted">€9 × 3 a week</span></button>' +
       '<button data-act="af-preset" data-p="7" data-n="2">🚕 Taxi ride<br><span class="muted">€7 × 2 a week</span></button></div>' +
       '<label class="step" for="af-sprice">Price each time, €</label><input class="field sm" id="af-sprice" type="number" inputmode="decimal" min="0" step="0.5" value="' + af.sprice + '">' +
       '<label class="step" for="af-times">Times per week</label><input class="field sm" id="af-times" type="number" inputmode="numeric" min="0" step="1" value="' + af.times + '">';
+    note = 'A rule of thumb, not financial advice: small treats up to 10% of your free money are easy to carry, above 25% they crowd out bigger goals.';
+  } else if (m === "now") {
+    h += '<label class="step" for="af-spent">Already spent on fun this month, €</label><input class="field sm" id="af-spent" type="number" inputmode="decimal" min="0" value="' + af.spent + '">' +
+      '<label class="step" for="af-nprice">Price of the thing I want right now, €</label><input class="field sm" id="af-nprice" type="number" inputmode="decimal" min="0" step="0.5" value="' + af.nprice + '">';
+    note = 'Fun money is what is left of your pay after fixed costs and your saving for the month. A rule of thumb, not financial advice.';
   } else {
     h += '<label class="step" for="af-price">Price of the thing I want, €</label><input class="field sm" id="af-price" type="number" inputmode="decimal" min="0" value="' + af.price + '">';
+    note = 'A rule of thumb, not financial advice. Free money here means pay minus fixed costs minus your saving for the month: up to 30% of it is comfortable, up to 100% is possible.';
   }
-  return h + '</div><div class="card center" id="affordOut">' + affordOutHtml() + '</div>' +
-    '<div class="fact">' + (small
-      ? 'A rule of thumb, not financial advice: small treats up to 10% of your free money are easy to carry, above 25% they crowd out bigger goals.'
-      : 'A rule of thumb, not financial advice. Free money here means pay minus fixed costs minus your saving for the month: up to 30% of it is comfortable, up to 100% is possible.') + '</div>';
+  return h + '</div><div class="card center" id="affordOut">' + affordOutHtml() + '</div><div class="fact">' + note + '</div>';
+}
+
+/* ---------- Spending check: 50/30/20 against the user's own numbers ---------- */
+var bc = { net: 1000, house: 450, food: 180, trans: 40, fun: 150, shop: 80, subs: 30, save: 50 };
+var BC_FIELDS = [
+  ["house", "🏠 Rent and bills", "need"], ["food", "🛒 Groceries", "need"], ["trans", "🚌 Transport", "need"],
+  ["fun", "🍕 Eating out and fun", "want"], ["shop", "🛍️ Shopping", "want"], ["subs", "📺 Subscriptions", "want"],
+  ["save", "💰 Put into savings", "save"]
+];
+
+function budgetOutHtml() {
+  if (!(bc.net > 0)) return '<p class="muted">Type your net pay and what you spent last month.</p>';
+  var sum = { need: 0, want: 0, save: 0 }, bigWant = null, i;
+  for (i = 0; i < BC_FIELDS.length; i++) {
+    var v = Math.max(0, bc[BC_FIELDS[i][0]] || 0);
+    sum[BC_FIELDS[i][2]] += v;
+    if (BC_FIELDS[i][2] === "want" && (!bigWant || v > bigWant.v)) bigWant = { v: v, name: BC_FIELDS[i][1].replace(/^\S+\s/, "") };
+  }
+  var spent = sum.need + sum.want, balance = bc.net - spent - sum.save;
+  var head;
+  if (spent > bc.net) head = '<div class="big">🔴</div><h2>You spend more than you earn</h2><p>Last month went ' + money(spent - bc.net) + ' over your pay, before any saving. The gap is being filled by savings or debt.</p>';
+  else if (balance < 0) head = '<div class="big">🟡</div><h2>Your plan does not add up</h2><p>Spending plus saving is ' + money(-balance) + ' more than your pay. Something has to give: usually the saving does.</p>';
+  else if (sum.save + balance >= bc.net * 0.1) head = '<div class="big">🟢</div><h2>You live below your means</h2><p>You keep ' + money(sum.save + balance) + ' of your pay (' + Math.round((sum.save + balance) / bc.net * 100) + '%). That is the habit everything else is built on.</p>';
+  else head = '<div class="big">🟡</div><h2>You just about break even</h2><p>Only ' + money(Math.max(0, sum.save + balance)) + ' of your pay is left at the end. One surprise bill would push you over.</p>';
+
+  var groups = [["Needs", sum.need, 50, "rent, bills, food, transport", "up to"], ["Wants", sum.want, 30, "fun, shopping, subscriptions", "up to"], ["Savings", sum.save, 20, "what you put aside", "at least"]];
+  var rows = '<div class="step" style="margin-top:14px;text-align:left">Your split against the 50 / 30 / 20 guide</div>';
+  for (i = 0; i < groups.length; i++) {
+    var g = groups[i], pct = Math.round(g[1] / bc.net * 100), target = bc.net * g[2] / 100;
+    var ok = g[4] === "up to" ? g[1] <= target : g[1] >= target;
+    rows += '<div class="split3"><div class="s3head"><b>' + g[0] + '</b> <span class="muted">' + g[3] + '</span><span class="s3num">' + (ok ? '✅' : '⚠️') + ' ' + pct + '%</span></div>' +
+      '<div class="bar' + (ok ? '' : ' over') + '"><div style="width:' + Math.min(100, pct) + '%"></div><i style="left:' + g[2] + '%"></i></div>' +
+      '<div class="muted" style="text-align:left">You: ' + money(g[1]) + ' · optimal for your pay: ' + g[4] + ' ' + money(target) + '</div></div>';
+  }
+
+  var tips = [];
+  if (sum.need > bc.net * 0.5) tips.push('Your needs take ' + Math.round(sum.need / bc.net * 100) + '% of your pay. Rent is usually the only big lever: a flatmate or a cheaper flat changes more than any coupon.');
+  if (sum.want > bc.net * 0.3 && bigWant) tips.push('Wants are ' + money(sum.want - bc.net * 0.3) + ' over the guide. Your biggest one is ' + bigWant.name.toLowerCase() + ' (' + money(bigWant.v) + '). Cutting it by a third frees ' + money(bigWant.v / 3) + ' a month.');
+  if (sum.save < bc.net * 0.2) tips.push('You save ' + Math.round(sum.save / bc.net * 100) + '% of your pay. Raise it step by step: an automatic transfer of ' + money(Math.min(bc.net * 0.2, sum.save + bc.net * 0.05)) + ' on payday is the next step.');
+  if (bc.subs > 0 && bc.subs >= bc.net * 0.04) tips.push('Subscriptions cost you ' + money(bc.subs * 12) + ' a year. Cancel the one you used least last month.');
+  if (!tips.length) tips.push('Your split is healthy. Keep saving on payday, before you spend, and let the rest be guilt-free.');
+  var tipHtml = '<div class="step" style="margin-top:14px;text-align:left">What to do next</div><ol class="rules" style="text-align:left">';
+  for (i = 0; i < tips.length; i++) tipHtml += '<li>' + tips[i] + '</li>';
+  tipHtml += '</ol>';
+
+  var room = bc.net * 0.3 - sum.want;
+  var treat = spent > bc.net
+    ? '<p><b>Small purchases:</b> pause them this month. Every treat now is paid from savings or debt.</p>'
+    : (room > 0
+      ? '<p><b>Small purchases:</b> yes. You still have room for about ' + money(room) + ' of treats a month inside the guide, about ' + money(room / 4.33) + ' a week.</p>'
+      : '<p><b>Small purchases:</b> you already use your whole wants budget. A new treat should replace an old one, not come on top.</p>');
+  return head + rows + '<div style="text-align:left;margin-top:12px">' + treat + '</div>' + tipHtml;
+}
+
+function viewBudget() {
+  var h = backBar("tools", "Back to tools") + '<h2>Spending check</h2>' +
+    '<p class="muted">Open your banking app, look at last month and type the totals. It takes a minute.</p>' +
+    '<div class="card"><label class="step" for="bc-net">My net pay per month, €</label><input class="field sm" id="bc-net" type="number" inputmode="decimal" min="0" value="' + bc.net + '">' +
+    '<div class="grid2">';
+  for (var i = 0; i < BC_FIELDS.length; i++) {
+    var f = BC_FIELDS[i];
+    h += '<div><label class="step" for="bc-' + f[0] + '">' + f[1] + '</label><input class="field sm" id="bc-' + f[0] + '" type="number" inputmode="decimal" min="0" value="' + bc[f[0]] + '"></div>';
+  }
+  return h + '</div></div><div class="card center" id="budgetOut">' + budgetOutHtml() + '</div>' +
+    '<div class="fact">The 50 / 30 / 20 guide (needs, wants, savings) is a common rule of thumb, not financial advice. In an expensive city needs often go above 50%. Nothing you type leaves your phone.</div>';
 }
 
 /* ---------- Rainy-day fund ---------- */
@@ -1719,6 +1821,7 @@ function render() {
   else if (view === "daily") html = viewDaily();
   else if (view === "plan") html = viewPlan();
   else if (view === "guide") html = viewGuide();
+  else if (view === "budget") html = viewBudget();
   else html = viewHome();
   if (state.moneyType && !state.badges.plan && badgeEarned("plan")) { state.badges.plan = true; save(); }
   if (view === "home" || view === "play" || view === "tools" || view === "me") html += tabbar(view);
@@ -1809,7 +1912,8 @@ document.getElementById("app").addEventListener("click", function (ev) {
   } else if (act === "open-afford") {
     view = "afford";
   } else if (act === "af-mode") {
-    af.mode = t.getAttribute("data-v") === "small" ? "small" : "big";
+    var am = t.getAttribute("data-v");
+    af.mode = (am === "small" || am === "now") ? am : "big";
   } else if (act === "af-preset") {
     af.sprice = parseFloat(t.getAttribute("data-p")) || 0;
     af.times = parseFloat(t.getAttribute("data-n")) || 0;
@@ -1820,6 +1924,8 @@ document.getElementById("app").addEventListener("click", function (ev) {
   } else if (act === "open-plan") {
     if (!state.moneyType) return;
     view = "plan";
+  } else if (act === "open-budget") {
+    view = "budget";
   } else if (act === "open-rainy") {
     view = "rainy";
   } else if (act === "open-type") {
@@ -1878,6 +1984,9 @@ document.getElementById("app").addEventListener("input", function (ev) {
   } else if (t.id.indexOf("af-") === 0) {
     af[t.id.slice(3)] = v;
     setOut("affordOut", affordOutHtml());
+  } else if (t.id.indexOf("bc-") === 0) {
+    bc[t.id.slice(3)] = v;
+    setOut("budgetOut", budgetOutHtml());
   } else if (t.id.indexOf("rd-") === 0) {
     rd[t.id.slice(3)] = v;
     setOut("rainyOut", rainyOutHtml());
