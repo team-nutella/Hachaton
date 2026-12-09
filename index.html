@@ -199,6 +199,9 @@
   .warnbox p { margin: 0; font-size: 15px; }
   .warnhead { font-weight: 800; margin-bottom: 4px; }
   #wfWarn .warnbox { margin: 14px 0 0; }
+  .theory { font-size: 13px; color: var(--main); background: #e4efe7; border-radius: 12px; padding: 8px 12px; margin: 0 0 12px; }
+  .theory.in { display: inline-block; padding: 3px 10px; margin: 2px 0 10px; font-weight: 700; font-size: 12px; }
+  .theory.center { text-align: center; }
   .fact { font-size: 13px; color: var(--muted); border-top: 2px solid var(--line); padding-top: 12px; margin-top: 18px; }
 
   /* ===== Theme: cream, ink and forest green ===== */
@@ -983,7 +986,7 @@ function topbar() {
 }
 
 function canvasCard(unit, pain) {
-  return '<div class="card"><div class="step">Your money profile</div><div class="canvas">' +
+  return '<div class="card"><div class="step">Your money profile</div><div class="theory in">📐 Value Proposition Canvas</div><div class="canvas">' +
     '<div class="row"><span class="tag job">Job</span><span>' + unit.job + '</span></div>' +
     '<div class="row"><span class="tag pain">Pain</span><span>' + pain + '</span></div>' +
     '<div class="row"><span class="tag gain">Gain</span><span>' + unit.gain + '</span></div>' +
@@ -997,6 +1000,7 @@ function viewWelcome() {
       ? '<p>Life changes: a new job, a new flat, a new plan. Pick what fits you now. Your XP, levels and badges stay.</p>'
       : '<p>Money basics for your first job and first flat. Five questions at a time, two minutes a day.</p>') +
     (QUOTE ? '<div class="card quote"><p>“' + QUOTE + '”</p><div class="muted">' + QUOTE_WHO + '</div></div>' : '') +
+    '<div class="theory">📐 Built on the <b>Value Proposition Canvas</b>: your job to be done, your pain, your gain.</div>' +
     '<div class="card"><div class="step">Step 1 of 2 · Your job to be done</div>' +
     '<h2>What is coming up for you?</h2>';
   for (var i = 0; i < UNITS.length; i++) {
@@ -1010,6 +1014,7 @@ function viewWelcome() {
 function viewPain() {
   var u = unitById(draft.unit);
   var h = '<h1>STACKED</h1>' +
+    '<div class="theory">📐 <b>Value Proposition Canvas</b> · job: “' + u.job + '”. Now pick your pain, and we show the gain.</div>' +
     '<div class="card"><div class="step">Step 2 of 2 · Your pain</div>' +
     '<h2>What worries you most?</h2>';
   for (var i = 0; i < u.pains.length; i++) {
@@ -1177,6 +1182,11 @@ function viewMe() {
     h += '<h2>Money type</h2><div class="card"><div class="unit"><div class="icon">' + TYPES[state.moneyType].icon + '</div>' +
       '<div class="info"><div class="title">' + TYPES[state.moneyType].name + '</div><div class="muted">' + TYPES[state.moneyType].tip + '</div></div></div></div>';
   }
+  h += '<h2>The theory inside STACKED</h2><div class="card"><ol class="rules">' +
+    '<li><b>Value Proposition Canvas.</b> You chose your job to be done and your pain, and the app answered with a gain. That is your money profile above, and it decides what you learn first.</li>' +
+    '<li><b>Customer segments.</b> The money type quiz in Play puts you in one of four segments. Each segment gets its own goal and 5-step plan.</li>' +
+    '<li><b>Rapid prototyping and testing with real users.</b> After every level we ask if it helped with your real situation, and we change the app from the answers.</li>' +
+    '</ol></div>';
   h += '<h2>Dictionary</h2>' +
     toolCard("📖", "Money jargon dictionary", GLOSS.length + ' words from payslips, rental contracts and loan offers, in plain language.', "open-gloss", "Open dictionary");
   h += '<div class="fact">Why this exists: only 18% of EU citizens have high financial literacy, and young people score lower (Eurobarometer, 2023). All examples in this app use made-up numbers.</div>' +
@@ -1714,7 +1724,7 @@ function typeCardHtml(code) {
 
 function viewType() {
   if (typeQuiz.i >= TYPE_QS.length) {
-    return topbar() + '<div class="step center">Your money type</div>' + typeCardHtml(state.moneyType) +
+    return topbar() + '<div class="step center">Your money type</div><div class="theory center">📐 <b>Customer segments</b>: users with different money habits get different plans.</div>' + typeCardHtml(state.moneyType) +
       '<button class="btn ghost" data-act="open-type">Take the quiz again</button>' +
       '<button class="btn ghost" data-act="tab" data-v="play">Back to Play</button>' +
       '<div class="fact">A playful self-check built from five everyday situations, not a psychological test.</div>';
@@ -2048,7 +2058,7 @@ function viewResult() {
     h += '<button class="btn" data-act="start" data-id="' + u.id + '" data-l="' + lesson.level + '">Try this level again</button>' +
       '<button class="btn ghost" data-act="open-guide" data-id="' + u.id + '" data-l="' + lesson.level + '">📖 Read the 1-minute guide first</button>';
   }
-  h += '<div class="card" style="margin-top:14px"><div class="step">Help us test this</div>' +
+  h += '<div class="card" style="margin-top:14px"><div class="step">Help us test this</div><div class="theory in">📐 Rapid prototyping: we improve levels from real users’ answers</div>' +
     '<p>Did this level help with your real situation?</p>' +
     '<div class="thumbs">' +
     '<button class="btn ghost' + (vote === "yes" ? ' picked' : '') + '" data-act="useful" data-v="yes">👍 Yes</button>' +
