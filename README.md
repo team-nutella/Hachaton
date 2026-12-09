@@ -36,8 +36,9 @@ Young people start their first job, sign their first rental contract or open an 
 One main task done well: a learning path of short levels. Each level is five questions, takes about two minutes, and ends with a one-line rule the user can remember.
 
 - **Learn:** 4 topics, 12 levels, 60 questions (payslip, first flat, credit, saving and first investing). An optional 1-minute guide before each level, and a personal 5-step plan.
+- **Wallet:** a simple tracker with a main account, savings and an emergency fund. The user logs income and expenses by category, marks them essential or not, sets a savings goal and is reminded of it before a non-essential spend. There is a "no income" mode for when a job is lost.
 - **Play:** a daily one-question challenge, "Smart or trap?" with 14 real-life offers, and a money type quiz.
-- **Tools:** payslip calculator (Lithuania, 2026 rules), savings slider, "Can I afford it?" (a big purchase, a small regular expense, or a small purchase right now), rainy-day fund planner, and a spending check against the 50 / 30 / 20 guide.
+- **Tools:** payslip calculator (Lithuania, 2026 rules), savings slider, "Can I afford it?" (from the wallet balance and days until payday, a big purchase, a small regular expense, or a small purchase right now), rainy-day fund planner, and a spending check against the 50 / 30 / 20 guide.
 - **Me:** money profile, rank, badges, and a money jargon dictionary with Lithuanian terms.
 
 What brings the user back: Billy the mascot and his mood, a daily goal and streak, hearts, XP, ranks and badges.
