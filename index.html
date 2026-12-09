@@ -152,6 +152,9 @@
   .seg { display: flex; gap: 6px; background: var(--line); border-radius: 12px; padding: 4px; margin-bottom: 14px; }
   .seg button { flex: 1; border: 0; border-radius: 9px; padding: 9px 4px; font-size: 14px; font-weight: 700; background: transparent; color: var(--muted); }
   .seg button.on { background: var(--card); color: var(--main); }
+  .rules { margin: 6px 0 0; padding-left: 22px; }
+  .rules li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .rules li:last-child { border-bottom: 0; }
   .fact { font-size: 13px; color: var(--muted); border-top: 2px solid var(--line); padding-top: 12px; margin-top: 18px; }
 </style>
 </head>
@@ -292,6 +295,51 @@ var UNITS = [
         options: ["€1,100.00", "€1,102.50", "€1,050.00"],
         answer: 1,
         why: "Year 1: €1,050. Year 2: 5% of €1,050 is €52.50, so €1,102.50. Interest earning interest is called compounding. With debt it works against you."
+      }
+    ]
+  }
+,
+  {
+    id: "save",
+    icon: "🌱",
+    title: "Saving and first investing",
+    job: "I want to start saving and investing",
+    pains: [
+      "I don't know where to keep my savings",
+      "Investing looks like gambling to me",
+      "I'm afraid of scams and hype"
+    ],
+    gain: "Know where your savings belong and what to check before you invest a single euro.",
+    questions: [
+      {
+        q: "Where does a rainy-day fund belong?",
+        options: ["In shares, so it grows fast", "In a savings account you can reach any time", "In cash under the mattress"],
+        answer: 1,
+        why: "Emergency money has one job: to be there when you need it. Shares can be down exactly when you need the cash, and cash at home earns nothing and can be lost."
+      },
+      {
+        q: "Your bank fails. What happens to the €3,000 in your account in an EU country?",
+        options: ["It is gone", "It is protected by deposit insurance, up to €100,000 per bank", "You get half of it back"],
+        answer: 1,
+        why: "In the EU, deposits are insured up to €100,000 per person per bank. That protection is one reason a bank account is the safe place for savings."
+      },
+      {
+        q: "A term deposit pays 3.5%, a normal savings account pays 2%. What is the price of the higher rate?",
+        options: ["A monthly fee", "Your money is locked for a fixed time", "There is no price"],
+        answer: 1,
+        why: "A term deposit pays more because you promise not to touch the money until the term ends. Taking it out early usually costs you the interest."
+      },
+      {
+        q: "You want €600 for a trip in 12 months. How much do you need to put aside each month?",
+        options: ["€50", "€60", "€100"],
+        answer: 0,
+        why: "600 ÷ 12 = €50 a month. A goal divided by the number of months turns a wish into a plan."
+      },
+      {
+        q: "Why keep savings in a separate account from your everyday money?",
+        options: ["Banks require it", "Money you do not see every day is less tempting to spend", "It pays double interest"],
+        answer: 1,
+        why: "When savings sit next to spending money, they get spent. A separate account makes the decision for you."
       }
     ]
   }
@@ -457,6 +505,59 @@ var EXTRA = {
   ]
 };
 
+EXTRA.save = [
+  {
+    name: "First steps in investing",
+    questions: [
+      { q: "What should be in place before you invest your first euro?",
+        options: ["A rainy-day fund and no expensive debt", "A tip from a friend", "A second credit card"],
+        answer: 0,
+        why: "Investing money you may need next month forces you to sell at the wrong time. And no investment reliably beats the interest on a quick loan or credit card debt." },
+      { q: "An investment promises a much higher return than a savings account. What comes with it?",
+        options: ["A government guarantee", "Higher risk of losing money", "Nothing, it is simply better"],
+        answer: 1,
+        why: "Return is the reward for taking risk. If something offers a lot more than a bank account, it can also lose a lot more." },
+      { q: "What does “diversification” mean?",
+        options: ["Putting everything into the best company", "Spreading money across many investments", "Changing banks every year"],
+        answer: 1,
+        why: "If you own one company and it fails, you lose everything. If you own hundreds, one failure barely shows." },
+      { q: "What is an index fund?",
+        options: ["A fund that buys many companies at once, following a market index", "A savings account with a fixed rate", "A loan from an investment firm"],
+        answer: 0,
+        why: "An index fund holds a whole basket of companies, so you are diversified with one purchase, usually at low cost." },
+      { q: "You will need this money for a deposit on a flat in 8 months. Where does it not belong?",
+        options: ["In a savings account", "In shares", "In a term deposit that ends in 6 months"],
+        answer: 1,
+        why: "Share prices can fall sharply within a year. Money with a deadline close by should sit somewhere stable." }
+    ]
+  },
+  {
+    name: "Fees, hype and panic",
+    questions: [
+      { q: "Fund A charges 0.2% a year, fund B charges 2% a year for a similar basket. Over 20 years, what does that difference do?",
+        options: ["Almost nothing", "It takes a large part of your gains", "It makes B safer"],
+        answer: 1,
+        why: "Fees are taken every year from the whole amount, so they compound against you. A difference of 1.8% a year adds up to a big share of the result." },
+      { q: "A fund's ad says “+40% last year”. What does that tell you about next year?",
+        options: ["It will grow 40% again", "Nothing certain", "It can only go up"],
+        answer: 1,
+        why: "Past performance does not guarantee future results. Last year's winners are often not next year's." },
+      { q: "A friend made €500 on a coin in a week and says you should buy too. What is that?",
+        options: ["Evidence that it is a good investment", "A story, not evidence", "A guarantee"],
+        answer: 1,
+        why: "One person's lucky week says nothing about what happens next. Decide by your own plan and by facts you can check." },
+      { q: "You invested for ten years ahead. After a month the market is down 20%. What does selling now do?",
+        options: ["It protects your profit", "It turns a drop on paper into a real loss", "It has no effect"],
+        answer: 1,
+        why: "Until you sell, the loss is only on paper and prices can recover. Selling in a panic makes it final." },
+      { q: "You invest €100 and it grows by 7% in a year. How much do you have?",
+        options: ["€107", "€170", "€100.70"],
+        answer: 0,
+        why: "7% of €100 is €7, so you have €107. It also could have fallen by 7%: growth is never promised." }
+    ]
+  }
+];
+
 var LEVEL_ONE_NAME = "The basics";
 var PASS_MARK = 3;
 (function () {
@@ -472,7 +573,9 @@ var NUMS = [
   ["credit", 0, 1, 1200, "€", "You borrow €1,000 at 20% yearly interest and repay everything after one year. How many euros do you pay back in total?"],
   ["credit", 1, 0, 120, "€", "A phone costs €600 today, or 24 monthly payments of €30. How many euros extra does the instalment plan cost?"],
   ["credit", 2, 0, 120, "€", "You have three 'pay later' purchases, each €40 a month for three months. How many euros of your monthly budget are already taken?"],
-  ["credit", 2, 4, 12, "years", "Rule of 72: divide 72 by the yearly interest rate. At 6% a year, in about how many years do savings double?"]
+  ["credit", 2, 4, 12, "years", "Rule of 72: divide 72 by the yearly interest rate. At 6% a year, in about how many years do savings double?"],
+  ["save", 0, 3, 50, "€", "You want €600 for a trip in 12 months. How many euros do you need to put aside each month?"],
+  ["save", 2, 4, 107, "€", "You invest €100 and it grows by 7% in a year. How many euros do you have?"]
 ];
 (function () {
   for (var i = 0; i < NUMS.length; i++) {
@@ -551,7 +654,44 @@ var TIPS = {
      "An overdraft is a loan in disguise.",
      "A guarantor pays if the borrower does not.",
      "72 ÷ interest rate = years to double."]
+  ],
+  save: [
+    ["Keep rainy-day money where you can reach it.",
+     "EU bank deposits are protected up to €100,000.",
+     "A term deposit pays more because your money is locked.",
+     "A goal divided by months is a plan.",
+     "Out of sight, out of spending."],
+    ["Cushion first, investing second.",
+     "More possible return always means more risk.",
+     "Do not put all your eggs in one company.",
+     "An index fund buys the whole basket for you.",
+     "Money you need soon does not belong in shares."],
+    ["Small fees eat big money over time.",
+     "Last year's winner promises nothing.",
+     "A friend's profit is not a reason to buy.",
+     "Selling in a panic turns a dip into a real loss.",
+     "7% of €100 is €7 a year, and it can go the other way."]
   ]
+};
+
+/* Optional 1-minute guide per level: a short intro, then the five rules of that level. */
+var GUIDES = {
+  payslip: [
+    "Your contract shows one number and your bank account shows another. This level is about the gap between them and why it exists.",
+    "Before your salary reaches you, part of it goes to the state. Here you learn who takes what, and what you get back for it.",
+    "Earning is half of the story. The other half is deciding where the money goes before it disappears."],
+  flat: [
+    "A rental contract is probably the biggest thing you will sign this year. These are the words and checks that protect you.",
+    "The rent in the ad is never the full price of a flat. This level adds up everything else.",
+    "Most renting trouble comes at two moments: when something breaks and when you move out. Here is how to handle both."],
+  credit: [
+    "Borrowing is buying money, and money has a price. This level shows where that price hides.",
+    "Two loans can look the same and cost very different amounts. Learn to read the total, not the monthly payment.",
+    "Credit is a tool. Used on purpose it helps you, used on impulse it owns you. These rules keep you in charge."],
+  save: [
+    "Saving is less about how much you earn and more about having a system. Start with where the money sits.",
+    "Investing is not gambling when you follow a few boring rules. Learn them before you put in a single euro.",
+    "The biggest investing losses come from fees, hype and panic, not from the market itself."]
 };
 (function () {
   for (var i = 0; i < UNITS.length; i++) {
@@ -589,7 +729,7 @@ var BADGES = [
   { id: "xp200", icon: "⭐", name: "200 XP club", how: "Earn 200 XP" },
   { id: "trap", icon: "🕵️", name: "Trap spotter", how: "Spot 11 of 14 in Smart or trap" },
   { id: "plan", icon: "🧭", name: "On plan", how: "Finish your personal 5-step plan" },
-  { id: "all", icon: "👑", name: "Money ready", how: "Pass all 9 levels" }
+  { id: "all", icon: "👑", name: "Money ready", how: "Pass every level in every topic" }
 ];
 var draft = { unit: null };
 var profileUpdated = false;
@@ -873,7 +1013,8 @@ function viewHome() {
     }
     h += '</div>';
     if (next !== -1) {
-      h += '<button class="btn" data-act="start" data-id="' + u.id + '" data-l="' + next + '">Start level ' + (next + 1) + '</button>';
+      h += '<button class="btn" data-act="start" data-id="' + u.id + '" data-l="' + next + '">Start level ' + (next + 1) + '</button>' +
+        '<button class="btn ghost" data-act="open-guide" data-id="' + u.id + '" data-l="' + next + '">📖 Read the 1-minute guide first (optional)</button>';
     } else {
       h += '<p class="muted center" style="margin:10px 0 0">Topic complete 🏆 Tap a level to practise again.</p>';
     }
@@ -927,6 +1068,29 @@ function viewMe() {
     toolCard("📖", "Money jargon dictionary", GLOSS.length + ' words from payslips, rental contracts and loan offers, in plain language.', "open-gloss", "Open dictionary");
   h += '<div class="fact">Why this exists: only 18% of EU citizens have high financial literacy, and young people score lower (Eurobarometer, 2023). All examples in this app use made-up numbers.</div>' +
     '<button class="link" data-act="reset">Reset progress</button>';
+  return h;
+}
+
+/* ---------- Optional theory: 1-minute guide before a level ---------- */
+var guide = null;
+
+function viewGuide() {
+  var u = unitById(guide.unit), lv = u.levels[guide.level];
+  var intro = (GUIDES[u.id] && GUIDES[u.id][guide.level]) || "";
+  var h = backBar("home", "Back to Learn") +
+    '<div class="step">1-minute guide · optional</div><h2>' + u.icon + ' ' + u.title + '</h2>' +
+    '<div class="muted" style="margin-bottom:10px">Level ' + (guide.level + 1) + ' · ' + lv.name + '</div>' +
+    '<div class="card"><div class="unit"><div class="billyPic">' + billySvg("waiting", 64) + '</div><div class="info">' + intro + '</div></div></div>' +
+    '<div class="card"><div class="step">The five rules of this level</div><ol class="rules">';
+  for (var i = 0; i < lv.questions.length; i++) {
+    h += '<li><b>' + lv.questions[i].tip + '</b><details><summary>More</summary><p>' + lv.questions[i].why + '</p></details></li>';
+  }
+  h += '</ol></div>';
+  if (levelUnlocked(u.id, guide.level)) {
+    h += '<button class="btn" data-act="start" data-id="' + u.id + '" data-l="' + guide.level + '">I am ready · start level ' + (guide.level + 1) + '</button>';
+  } else {
+    h += '<p class="muted center">Pass level ' + guide.level + ' to unlock this one.</p>';
+  }
   return h;
 }
 
@@ -1396,7 +1560,8 @@ function viewResult() {
     h += '<button class="btn" data-act="start" data-id="' + u.id + '" data-l="' + (lesson.level + 1) + '">Next: level ' + (lesson.level + 2) + ' · ' + u.levels[lesson.level + 1].name + '</button>';
   }
   if (!ok) {
-    h += '<button class="btn" data-act="start" data-id="' + u.id + '" data-l="' + lesson.level + '">Try this level again</button>';
+    h += '<button class="btn" data-act="start" data-id="' + u.id + '" data-l="' + lesson.level + '">Try this level again</button>' +
+      '<button class="btn ghost" data-act="open-guide" data-id="' + u.id + '" data-l="' + lesson.level + '">📖 Read the 1-minute guide first</button>';
   }
   h += '<div class="card" style="margin-top:14px"><div class="step">Help us test this</div>' +
     '<p>Did this level help with your real situation?</p>' +
@@ -1483,6 +1648,7 @@ function render() {
   else if (view === "type") html = viewType();
   else if (view === "daily") html = viewDaily();
   else if (view === "plan") html = viewPlan();
+  else if (view === "guide") html = viewGuide();
   else html = viewHome();
   if (state.moneyType && !state.badges.plan && badgeEarned("plan")) { state.badges.plan = true; save(); }
   if (view === "home" || view === "play" || view === "tools" || view === "me") html += tabbar(view);
@@ -1577,6 +1743,10 @@ document.getElementById("app").addEventListener("click", function (ev) {
   } else if (act === "af-preset") {
     af.sprice = parseFloat(t.getAttribute("data-p")) || 0;
     af.times = parseFloat(t.getAttribute("data-n")) || 0;
+  } else if (act === "open-guide") {
+    guide = { unit: t.getAttribute("data-id"), level: parseInt(t.getAttribute("data-l"), 10) || 0 };
+    if (!unitById(guide.unit) || !unitById(guide.unit).levels[guide.level]) return;
+    view = "guide";
   } else if (act === "open-plan") {
     if (!state.moneyType) return;
     view = "plan";
